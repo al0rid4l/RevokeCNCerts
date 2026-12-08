@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 
 using Cysharp.Text;
@@ -12,6 +13,12 @@ public sealed record CaBundleBuildResult(
 	int RemovedCount,
 	int OutputCount,
 	string OutputPath);
+
+public sealed record CaBundleInspection(
+	bool IsValid,
+	int CertCount,
+	IReadOnlyList<string> PresentRevokedSha256,
+	string? Error = null);
 
 public sealed class CaBundleEngine(IFileOwnershipRestorer ownershipRestorer) {
 	private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
@@ -47,6 +54,10 @@ public sealed class CaBundleEngine(IFileOwnershipRestorer ownershipRestorer) {
 
 		var tmpPath = outputPath + ".tmp." + Guid.NewGuid().ToString("N");
 		File.WriteAllText(tmpPath, sb.ToString(), Utf8NoBom);
+		if (!isUserScope && !OperatingSystem.IsWindows()) {
+			File.SetUnixFileMode(tmpPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+		}
+
 		File.Move(tmpPath, outputPath, overwrite: true);
 
 		if (isUserScope) {
@@ -56,24 +67,48 @@ public sealed class CaBundleEngine(IFileOwnershipRestorer ownershipRestorer) {
 		return new CaBundleBuildResult(baseCerts.Count, removed, kept, outputPath);
 	}
 
-	public static IReadOnlyList<string> FindPresentRevokedRoots(
+	public static CaBundleInspection InspectBundle(
 		string bundlePath,
 		IReadOnlySet<string> revokedSha256) {
 		if (!File.Exists(bundlePath)) {
-			return [];
+			return new CaBundleInspection(false, 0, [], $"CA bundle '{bundlePath}' does not exist.");
 		}
 
-		var text = File.ReadAllText(bundlePath, Encoding.UTF8);
-		var certs = X509CertificateHelper.LoadPemBundle(text);
-		var present = new List<string>();
-		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-		foreach (var cert in certs) {
-			if (revokedSha256.Contains(cert.Sha256) && seen.Add(cert.Sha256)) {
-				present.Add(cert.Sha256);
+		try {
+			var text = File.ReadAllText(bundlePath, Encoding.UTF8);
+			var certs = X509CertificateHelper.LoadPemBundle(text);
+			if (certs.Count == 0) {
+				return new CaBundleInspection(false, 0, [], $"CA bundle '{bundlePath}' contains 0 certificates.");
 			}
-		}
 
-		return present;
+			var present = new List<string>();
+			var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach (var cert in certs) {
+				if (revokedSha256.Contains(cert.Sha256) && seen.Add(cert.Sha256)) {
+					present.Add(cert.Sha256);
+				}
+			}
+
+			return new CaBundleInspection(true, certs.Count, present);
+		}
+		catch (CryptographicException ex) {
+			return new CaBundleInspection(false, 0, [], $"Corrupt certificate in CA bundle '{bundlePath}': {ex.Message}");
+		}
+		catch (ArgumentException ex) {
+			return new CaBundleInspection(false, 0, [], $"Malformed PEM in CA bundle '{bundlePath}': {ex.Message}");
+		}
+		catch (IOException ex) {
+			return new CaBundleInspection(false, 0, [], $"Failed to read CA bundle '{bundlePath}': {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return new CaBundleInspection(false, 0, [], $"Access denied reading CA bundle '{bundlePath}': {ex.Message}");
+		}
+	}
+
+	public static IReadOnlyList<string> FindPresentRevokedRoots(
+		string bundlePath,
+		IReadOnlySet<string> revokedSha256) {
+		var inspection = InspectBundle(bundlePath, revokedSha256);
+		return inspection.IsValid ? inspection.PresentRevokedSha256 : [];
 	}
 }

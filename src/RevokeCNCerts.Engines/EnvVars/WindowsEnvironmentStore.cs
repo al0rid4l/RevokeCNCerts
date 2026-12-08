@@ -1,9 +1,11 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
 using Microsoft.Win32;
 
 using RevokeCNCerts.Core.Models;
+using RevokeCNCerts.Core.Orchestration;
 
 namespace RevokeCNCerts.Engines.EnvVars;
 
@@ -21,8 +23,14 @@ public sealed partial class WindowsEnvironmentStore : IEnvironmentStore {
 
 	public void SetValue(string name, string value, TargetScope scope) {
 		using var key = OpenKey(scope, writable: true)
-			?? throw new InvalidOperationException($"Cannot open Windows environment registry key for scope {scope}.");
-		key.SetValue(name, value, RegistryValueKind.String);
+			?? throw new AdapterOperationException($"Cannot open Windows environment registry key for scope {scope}.");
+		var kind = RegistryValueKind.String;
+		if (key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not null
+			&& key.GetValueKind(name) == RegistryValueKind.ExpandString) {
+			kind = RegistryValueKind.ExpandString;
+		}
+
+		key.SetValue(name, value, kind);
 		BroadcastEnvironmentChange();
 	}
 
@@ -38,6 +46,7 @@ public sealed partial class WindowsEnvironmentStore : IEnvironmentStore {
 		}
 	}
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private static RegistryKey? OpenKey(TargetScope scope, bool writable) =>
 		scope == TargetScope.User
 			? Registry.CurrentUser.OpenSubKey(UserSubKey, writable)
@@ -55,6 +64,7 @@ public sealed partial class WindowsEnvironmentStore : IEnvironmentStore {
 	}
 
 	[LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+	[DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 	private static partial IntPtr SendMessageTimeoutW(
 		IntPtr hWnd,
 		uint msg,

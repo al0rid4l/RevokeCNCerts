@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 using Cysharp.Text;
@@ -10,16 +11,25 @@ namespace RevokeCNCerts.Engines.EnvVars;
 public sealed class UnixShellEnvironmentStore(
 	IFileOwnershipRestorer ownershipRestorer,
 	string? userHomeOverride = null,
-	string? systemProfileDirOverride = null) : IEnvironmentStore {
+	string? systemProfileDirOverride = null,
+	HostPlatformKind? platformOverride = null,
+	string? macOsEtcDirOverride = null) : IEnvironmentStore {
 	private const string BeginMarker = "# >>> RevokeCNCerts managed env >>>";
 	private const string EndMarker = "# <<< RevokeCNCerts managed env <<<";
 	private const string DataPrefix = "# rcc-kv:";
 	private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
+	private HostPlatformKind Platform => platformOverride ?? PathLayout.DetectCurrentPlatform();
+
 	public string GetManagedSnippetPath(TargetScope scope) {
 		if (scope == TargetScope.User) {
-			var home = userHomeOverride ?? PathLayout.ResolveUserHome(PathLayout.DetectCurrentPlatform());
+			var home = userHomeOverride ?? PathLayout.ResolveUserHome(Platform);
 			return Path.Combine(home, ".config", "revokecncerts", "env.sh");
+		}
+
+		if (Platform == HostPlatformKind.MacOs) {
+			var etcDir = macOsEtcDirOverride ?? "/etc";
+			return Path.Combine(etcDir, "revokecncerts", "env.sh");
 		}
 
 		var profileDir = systemProfileDirOverride ?? "/etc/profile.d";
@@ -27,8 +37,22 @@ public sealed class UnixShellEnvironmentStore(
 	}
 
 	public string? GetValue(string name, TargetScope scope) {
-		var map = ReadManagedMap(GetManagedSnippetPath(scope));
-		return map.TryGetValue(name, out var val) ? val : null;
+		var snippetPath = GetManagedSnippetPath(scope);
+		var map = ReadManagedMap(snippetPath);
+		if (!map.TryGetValue(name, out var val)) {
+			return null;
+		}
+
+		// Verify hook integrity so deleting the RC source block is truthfully detected as Drifted!
+		if (scope == TargetScope.User && !HasActiveUserHook()) {
+			return null;
+		}
+
+		if (scope != TargetScope.User && Platform == HostPlatformKind.MacOs && !HasActiveMacOsSystemHook()) {
+			return null;
+		}
+
+		return val;
 	}
 
 	public void SetValue(string name, string value, TargetScope scope) {
@@ -39,8 +63,11 @@ public sealed class UnixShellEnvironmentStore(
 		WriteManagedSnippet(snippetPath, map, isUserScope);
 
 		if (isUserScope) {
-			EnsureUserShellRcHooks(snippetPath);
+			EnsureShellRcHooks(GetUserRcTargets(createDefaultIfNone: true), snippetPath, isUserScope: true);
 			WriteFishConfIfInstalled(map);
+		}
+		else if (Platform == HostPlatformKind.MacOs) {
+			EnsureShellRcHooks(GetMacOsSystemRcTargets(createDefaultIfNone: true), snippetPath, isUserScope: false);
 		}
 	}
 
@@ -58,8 +85,11 @@ public sealed class UnixShellEnvironmentStore(
 			}
 
 			if (isUserScope) {
-				RemoveUserShellRcHooks();
+				RemoveShellRcHooks(GetUserRcTargets(createDefaultIfNone: false), isUserScope: true);
 				RemoveFishConfIfPresent();
+			}
+			else if (Platform == HostPlatformKind.MacOs) {
+				RemoveShellRcHooks(GetMacOsSystemRcTargets(createDefaultIfNone: false), isUserScope: false);
 			}
 
 			return;
@@ -120,12 +150,13 @@ public sealed class UnixShellEnvironmentStore(
 			if (string.Equals(key, "NODE_OPTIONS", StringComparison.Ordinal)) {
 				foreach (var token in val.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries)) {
 					var esc = EscapeSingleQuoted(token);
-					sb.Append("case \" ${NODE_OPTIONS:-} \" in *\" ");
+					sb.Append("_rcc_tok='");
 					sb.Append(esc);
-					sb.Append(" \"*) ;; *) export NODE_OPTIONS=\"${NODE_OPTIONS:+${NODE_OPTIONS} }");
-					sb.Append(esc);
-					sb.Append("\" ;; esac\n");
+					sb.Append("'\n");
+					sb.Append("case \" ${NODE_OPTIONS:-} \" in *\" $_rcc_tok \"*) ;; *) export NODE_OPTIONS=\"${NODE_OPTIONS:+${NODE_OPTIONS} }$_rcc_tok\" ;; esac\n");
 				}
+
+				sb.Append("unset _rcc_tok\n");
 			}
 			else {
 				sb.Append("export ");
@@ -136,27 +167,79 @@ public sealed class UnixShellEnvironmentStore(
 			}
 		}
 
-		var tmp = snippetPath + ".tmp." + Guid.NewGuid().ToString("N");
-		File.WriteAllText(tmp, sb.ToString(), Utf8NoBom);
-		File.Move(tmp, snippetPath, overwrite: true);
-		if (isUserScope) {
-			ownershipRestorer.RestoreUserOwnershipIfSudo(snippetPath);
+		WriteFileSymlinkSafe(snippetPath, sb.ToString(), isUserScope);
+	}
+
+	private List<string> GetUserRcTargets(bool createDefaultIfNone) {
+		var home = userHomeOverride ?? PathLayout.ResolveUserHome(Platform);
+		string[] candidates = Platform == HostPlatformKind.MacOs
+			? [
+				Path.Combine(home, ".zshrc"),
+				Path.Combine(home, ".zprofile"),
+				Path.Combine(home, ".bashrc"),
+				Path.Combine(home, ".profile")
+			]
+			: [
+				Path.Combine(home, ".profile"),
+				Path.Combine(home, ".bashrc"),
+				Path.Combine(home, ".zshrc")
+			];
+
+		var existing = candidates.Where(File.Exists).ToList();
+		if (existing.Count == 0 && createDefaultIfNone) {
+			existing.Add(candidates[0]);
+		}
+
+		return existing;
+	}
+
+	private List<string> GetMacOsSystemRcTargets(bool createDefaultIfNone) {
+		var etcDir = macOsEtcDirOverride ?? "/etc";
+		string[] candidates = [
+			Path.Combine(etcDir, "zprofile"),
+			Path.Combine(etcDir, "profile"),
+			Path.Combine(etcDir, "bashrc")
+		];
+
+		var existing = candidates.Where(File.Exists).ToList();
+		if (existing.Count == 0 && createDefaultIfNone) {
+			existing.Add(candidates[0]);
+		}
+
+		return existing;
+	}
+
+	private bool HasActiveUserHook() {
+		foreach (var rc in GetUserRcTargets(createDefaultIfNone: false)) {
+			if (FileContainsMarker(rc)) {
+				return true;
+			}
+		}
+
+		var home = userHomeOverride ?? PathLayout.ResolveUserHome(Platform);
+		return File.Exists(Path.Combine(home, ".config", "fish", "conf.d", "revokecncerts.fish"));
+	}
+
+	private bool HasActiveMacOsSystemHook() {
+		foreach (var rc in GetMacOsSystemRcTargets(createDefaultIfNone: false)) {
+			if (FileContainsMarker(rc)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static bool FileContainsMarker(string path) {
+		try {
+			return File.Exists(path) && File.ReadAllText(path, Encoding.UTF8).Contains(BeginMarker, StringComparison.Ordinal);
+		}
+		catch (IOException) {
+			return false;
 		}
 	}
 
-	private void EnsureUserShellRcHooks(string snippetPath) {
-		var home = userHomeOverride ?? PathLayout.ResolveUserHome(PathLayout.DetectCurrentPlatform());
-		string[] candidates = [
-			Path.Combine(home, ".profile"),
-			Path.Combine(home, ".bashrc"),
-			Path.Combine(home, ".zshrc")
-		];
-
-		var targets = candidates.Where(File.Exists).ToList();
-		if (targets.Count == 0) {
-			targets.Add(candidates[0]);
-		}
-
+	private void EnsureShellRcHooks(List<string> targets, string snippetPath, bool isUserScope) {
 		var escapedPath = EscapeSingleQuoted(snippetPath);
 		var block = $"{BeginMarker}\n[ -f '{escapedPath}' ] && . '{escapedPath}'\n{EndMarker}\n";
 
@@ -165,23 +248,12 @@ public sealed class UnixShellEnvironmentStore(
 			var stripped = StripManagedBlock(existing);
 			var needsNewline = stripped.Length > 0 && !stripped.EndsWith('\n');
 			var updated = needsNewline ? stripped + "\n" + block : stripped + block;
-
-			var tmp = rcFile + ".tmp." + Guid.NewGuid().ToString("N");
-			File.WriteAllText(tmp, updated, Utf8NoBom);
-			File.Move(tmp, rcFile, overwrite: true);
-			ownershipRestorer.RestoreUserOwnershipIfSudo(rcFile);
+			WriteFileSymlinkSafe(rcFile, updated, isUserScope);
 		}
 	}
 
-	private void RemoveUserShellRcHooks() {
-		var home = userHomeOverride ?? PathLayout.ResolveUserHome(PathLayout.DetectCurrentPlatform());
-		string[] candidates = [
-			Path.Combine(home, ".profile"),
-			Path.Combine(home, ".bashrc"),
-			Path.Combine(home, ".zshrc")
-		];
-
-		foreach (var rcFile in candidates) {
+	private void RemoveShellRcHooks(List<string> targets, bool isUserScope) {
+		foreach (var rcFile in targets) {
 			if (!File.Exists(rcFile)) {
 				continue;
 			}
@@ -192,15 +264,12 @@ public sealed class UnixShellEnvironmentStore(
 			}
 
 			var stripped = StripManagedBlock(existing);
-			var tmp = rcFile + ".tmp." + Guid.NewGuid().ToString("N");
-			File.WriteAllText(tmp, stripped, Utf8NoBom);
-			File.Move(tmp, rcFile, overwrite: true);
-			ownershipRestorer.RestoreUserOwnershipIfSudo(rcFile);
+			WriteFileSymlinkSafe(rcFile, stripped, isUserScope);
 		}
 	}
 
 	private void WriteFishConfIfInstalled(Dictionary<string, string> map) {
-		var home = userHomeOverride ?? PathLayout.ResolveUserHome(PathLayout.DetectCurrentPlatform());
+		var home = userHomeOverride ?? PathLayout.ResolveUserHome(Platform);
 		var fishDir = Path.Combine(home, ".config", "fish");
 		if (!Directory.Exists(fishDir)) {
 			return;
@@ -217,12 +286,12 @@ public sealed class UnixShellEnvironmentStore(
 			if (string.Equals(key, "NODE_OPTIONS", StringComparison.Ordinal)) {
 				foreach (var token in val.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries)) {
 					var esc = EscapeFishSingleQuoted(token);
-					sb.Append("if not string match -q -- '*");
+					sb.Append("if not contains -- '");
 					sb.Append(esc);
-					sb.Append("*' \"$NODE_OPTIONS\"\n");
-					sb.Append("    set -gx NODE_OPTIONS (string trim -- \"$NODE_OPTIONS ");
+					sb.Append("' (string split ' ' -- \"$NODE_OPTIONS\")\n");
+					sb.Append("    set -gx NODE_OPTIONS (string trim -- \"$NODE_OPTIONS \"'");
 					sb.Append(esc);
-					sb.Append("\")\n");
+					sb.Append("')\n");
 					sb.Append("end\n");
 				}
 			}
@@ -235,18 +304,51 @@ public sealed class UnixShellEnvironmentStore(
 			}
 		}
 
-		var tmp = fishFile + ".tmp." + Guid.NewGuid().ToString("N");
-		File.WriteAllText(tmp, sb.ToString(), Utf8NoBom);
-		File.Move(tmp, fishFile, overwrite: true);
-		ownershipRestorer.RestoreUserOwnershipIfSudo(fishFile);
+		WriteFileSymlinkSafe(fishFile, sb.ToString(), isUserScope: true);
 	}
 
 	private void RemoveFishConfIfPresent() {
-		var home = userHomeOverride ?? PathLayout.ResolveUserHome(PathLayout.DetectCurrentPlatform());
+		var home = userHomeOverride ?? PathLayout.ResolveUserHome(Platform);
 		var fishFile = Path.Combine(home, ".config", "fish", "conf.d", "revokecncerts.fish");
 		if (File.Exists(fishFile)) {
 			File.Delete(fishFile);
 		}
+	}
+
+	private void WriteFileSymlinkSafe(string path, string content, bool isUserScope) {
+		var targetPath = ResolveWriteTarget(path);
+		var dir = Path.GetDirectoryName(targetPath);
+		if (!string.IsNullOrEmpty(dir)) {
+			FileOwnershipHelper.EnsureUserDirectoryOwned(dir, ownershipRestorer, isUserScope);
+		}
+
+		var tmp = targetPath + ".tmp." + Guid.NewGuid().ToString("N");
+		File.WriteAllText(tmp, content, Utf8NoBom);
+		if (!isUserScope && !OperatingSystem.IsWindows()) {
+			File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+		}
+
+		File.Move(tmp, targetPath, overwrite: true);
+		if (isUserScope) {
+			ownershipRestorer.RestoreUserOwnershipIfSudo(targetPath);
+		}
+	}
+
+	private static string ResolveWriteTarget(string path) {
+		try {
+			var info = new FileInfo(path);
+			if (info.LinkTarget is not null) {
+				var resolved = info.ResolveLinkTarget(returnFinalTarget: true);
+				if (resolved is not null) {
+					return resolved.FullName;
+				}
+			}
+		}
+		catch (IOException) {
+			// Fall back to original path.
+		}
+
+		return path;
 	}
 
 	private static string StripManagedBlock(string content) {
@@ -272,9 +374,11 @@ public sealed class UnixShellEnvironmentStore(
 		return content[..start] + content[afterEnd..];
 	}
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private static string EscapeSingleQuoted(string value) =>
 		value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private static string EscapeFishSingleQuoted(string value) =>
 		value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
 }

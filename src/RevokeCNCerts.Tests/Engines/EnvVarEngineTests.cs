@@ -79,6 +79,51 @@ public sealed class EnvVarEngineTests : IDisposable {
 		Assert.Equal("export EDITOR=vim\n", bashrcRestored);
 	}
 
+	[Fact]
+	public void UnixShellEnvironmentStoreSupportsMacOsSystemZprofileDetectsDeletedHookAndQuotesTokensSafely() {
+		var fakeHome = Path.Combine(_tempRoot, "mac-home");
+		var fakeEtc = Path.Combine(_tempRoot, "mac-etc");
+		Directory.CreateDirectory(fakeHome);
+		Directory.CreateDirectory(fakeEtc);
+
+		var store = new UnixShellEnvironmentStore(
+			NoOpFileOwnershipRestorer.Instance,
+			userHomeOverride: fakeHome,
+			platformOverride: HostPlatformKind.MacOs,
+			macOsEtcDirOverride: fakeEtc);
+		var engine = new EnvVarEngine(store);
+
+		// System scope on macOS hooks /etc/zprofile (not dead /etc/profile.d!)
+		engine.SetManagedVar("DENO_TLS_CA_STORE", "system", TargetScope.System);
+		Assert.True(File.Exists(Path.Combine(fakeEtc, "revokecncerts", "env.sh")));
+		var zprofile = Path.Combine(fakeEtc, "zprofile");
+		Assert.True(File.Exists(zprofile));
+		Assert.Equal("system", engine.GetEffectiveValue("DENO_TLS_CA_STORE", TargetScope.System));
+
+		// Deleting the RC hook makes GetValue return null (truthful Drifted detection!)
+		File.WriteAllText(zprofile, "# user cleared\n", new UTF8Encoding(false));
+		Assert.Null(engine.GetEffectiveValue("DENO_TLS_CA_STORE", TargetScope.System));
+
+		// User scope on macOS defaults to ~/.zshrc and quotes shell metacharacters inside single quotes!
+		engine.EnsureTokenInVar("NODE_OPTIONS", "--use-openssl-ca", TargetScope.User);
+		Assert.True(File.Exists(Path.Combine(fakeHome, ".zshrc")));
+		var userSnippet = File.ReadAllText(store.GetManagedSnippetPath(TargetScope.User), Encoding.UTF8);
+		Assert.Contains("_rcc_tok='--use-openssl-ca'", userSnippet, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void CaBundleEngineInspectBundleRejectsEmptyAndCorruptFiles() {
+		var emptyPath = Path.Combine(_tempRoot, "empty.pem");
+		File.WriteAllText(emptyPath, "   \n");
+		var emptyRes = RevokeCNCerts.Engines.Bundle.CaBundleEngine.InspectBundle(emptyPath, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+		Assert.False(emptyRes.IsValid);
+
+		var corruptPath = Path.Combine(_tempRoot, "corrupt.pem");
+		File.WriteAllText(corruptPath, "-----BEGIN CERTIFICATE-----\nNOT_VALID_DER\n-----END CERTIFICATE-----\n");
+		var corruptRes = RevokeCNCerts.Engines.Bundle.CaBundleEngine.InspectBundle(corruptPath, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+		Assert.False(corruptRes.IsValid);
+	}
+
 	public void Dispose() {
 		if (Directory.Exists(_tempRoot)) {
 			Directory.Delete(_tempRoot, recursive: true);
