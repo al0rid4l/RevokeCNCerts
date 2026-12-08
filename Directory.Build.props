@@ -39,6 +39,7 @@
 
 		<!-- 源生成器生成文件目录 -->
 		<CompilerGeneratedFilesOutputPath>GeneratedFiles</CompilerGeneratedFilesOutputPath>
+		<DefaultItemExcludes>$(DefaultItemExcludes);$(CompilerGeneratedFilesOutputPath)/**</DefaultItemExcludes>
 
 		<!-- async2 -->
 		<Features>runtime-async=on</Features>
