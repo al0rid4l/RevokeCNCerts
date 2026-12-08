@@ -14,8 +14,15 @@
       "revokecncerts.engines": {
         "type": "Project",
         "dependencies": {
-          "RevokeCNCerts.Core": "[0.1.0, )"
+          "RevokeCNCerts.Core": "[0.1.0, )",
+          "ZString": "[2.6.0, )"
         }
+      },
+      "ZString": {
+        "type": "CentralTransitive",
+        "requested": "[2.6.0, )",
+        "resolved": "2.6.0",
+        "contentHash": "XE8a+11nZg0LRaf+RGABEWaHIf8yGd5w8v/Ra1iWxMBmAVzwuKbW7G21mS0U7w7sh1lYcgckInWGgnz4qyET8A=="
       }
     }
   }
