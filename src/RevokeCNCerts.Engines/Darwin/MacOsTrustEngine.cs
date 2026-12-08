@@ -52,8 +52,14 @@ public sealed class MacOsTrustEngine(IProcessRunner process) {
 			File.WriteAllBytes(tmpCer, rawDer);
 			var res = process.Run(SecurityExe, ["remove-trusted-cert", "-d", tmpCer]);
 			if (res.ExitCode != 0) {
+				var errText = res.StdErr.Trim();
+				if (errText.Contains("could not be found", StringComparison.OrdinalIgnoreCase)
+					|| errText.Contains("errSecItemNotFound", StringComparison.OrdinalIgnoreCase)) {
+					return;
+				}
+
 				throw new AdapterOperationException(
-					$"macOS security remove-trusted-cert failed (exit {res.ExitCode}): {res.StdErr.Trim()}");
+					$"macOS security remove-trusted-cert failed (exit {res.ExitCode}): {errText}");
 			}
 		}
 		finally {

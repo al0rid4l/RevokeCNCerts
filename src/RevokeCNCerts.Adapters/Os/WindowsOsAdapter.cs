@@ -52,9 +52,23 @@ public sealed class WindowsOsAdapter(WindowsStoreEngine engine) : ITargetAdapter
 			}
 		}
 
-		var added = engine.AddDisallowed(location, toAddBytes);
-		if (codeSigningEntries.Count > 0) {
-			engine.ApplyCodeSigningPolicy(codeSigningEntries);
+		var added = new List<string>(toAddBytes.Count);
+		try {
+			foreach (var der in toAddBytes) {
+				var addedOne = engine.AddDisallowed(location, [der]);
+				added.AddRange(addedOne);
+			}
+
+			if (codeSigningEntries.Count > 0) {
+				engine.ApplyCodeSigningPolicy(codeSigningEntries);
+			}
+		}
+		catch {
+			if (added.Count > 0) {
+				_ = engine.RemoveDisallowed(location, added);
+			}
+
+			throw;
 		}
 
 		var removed = engine.RemoveDisallowed(location, plan.ToRemoveSha256);

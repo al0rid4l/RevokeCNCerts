@@ -25,10 +25,7 @@ public sealed class StateLedgerStore(IFileOwnershipRestorer ownershipRestorer) {
 	public void Save(string path, OwnedLedger ledger, bool isUserScope = false) {
 		var dir = Path.GetDirectoryName(path);
 		if (!string.IsNullOrEmpty(dir)) {
-			Directory.CreateDirectory(dir);
-			if (isUserScope) {
-				ownershipRestorer.RestoreUserOwnershipIfSudo(dir);
-			}
+			FileOwnershipHelper.EnsureUserDirectoryOwned(dir, ownershipRestorer, isUserScope);
 		}
 
 		var json = JsonSerializer.Serialize(ledger, CoreJsonContext.Default.OwnedLedger);

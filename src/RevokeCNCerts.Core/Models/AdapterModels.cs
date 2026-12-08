@@ -64,7 +64,8 @@ public sealed record TargetPlan(
 	IReadOnlyList<string> ToRemoveSha256,
 	IReadOnlyList<string> AlreadySatisfiedSha256,
 	IReadOnlyList<string> UnsupportedSha256,
-	string? Notes = null);
+	string? Notes = null,
+	int CatalogSerial = 0);
 
 public sealed record ApplyResult(
 	TargetInstance Instance,

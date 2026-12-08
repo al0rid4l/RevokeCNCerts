@@ -62,7 +62,7 @@ public sealed class RevocationOrchestrator(
 				var owned = currentLedger.Adapters.TryGetValue(key, out var existing)
 					? existing
 					: AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId);
-				plans.Add(adapter.Plan(instance, desired, owned));
+				plans.Add(adapter.Plan(instance, desired, owned) with { CatalogSerial = catalog.Index.Serial });
 			}
 		}
 
@@ -79,8 +79,8 @@ public sealed class RevocationOrchestrator(
 		IReadOnlySet<string>? targetFilter = null,
 		IReadOnlySet<string>? disabledAdapters = null) {
 		var isElevated = privilegeChecker.IsElevated();
-		if (requestedScope == TargetScope.System && !isElevated) {
-			throw new ElevationRequiredException("Administrator / root privileges are required for --scope system.");
+		if (RequiresElevation(requestedScope) && !isElevated) {
+			throw new ElevationRequiredException($"Administrator / root privileges are required for --scope {requestedScope.ToString().ToLowerInvariant()}.");
 		}
 
 		var desired = RevocationSelector.Select(catalog, policy, allowlist, _platformKey, _clock());
@@ -92,7 +92,9 @@ public sealed class RevocationOrchestrator(
 		var workItems = new List<(ITargetAdapter Adapter, TargetInstance Instance)>();
 		foreach (var adapter in FilterAdapters(targetFilter, disabledAdapters)) {
 			foreach (var instance in adapter.Detect(requestedScope)) {
-				if (adapter.Mode == TargetMode.Mutating && instance.Scope == TargetScope.System && !isElevated) {
+				if (adapter.Mode is TargetMode.Mutating or TargetMode.DeclarativeExport
+					&& instance.Scope == TargetScope.System
+					&& !isElevated) {
 					throw new ElevationRequiredException(
 						$"Target '{instance.DisplayName}' requires elevated privileges. Re-run as Administrator/sudo or pass --scope user.");
 				}
@@ -114,15 +116,15 @@ public sealed class RevocationOrchestrator(
 			var key = OwnedLedger.MakeKey(instance.AdapterId, instance.InstanceId);
 			var owned = updatedAdapters.TryGetValue(key, out var existing)
 				? existing
-				: AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId);
+				: AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId, instance.Scope);
 
 			try {
-				var plan = adapter.Plan(instance, desired, owned);
+				var plan = adapter.Plan(instance, desired, owned) with { CatalogSerial = catalog.Index.Serial };
 				var applyResult = adapter.Apply(plan, entriesBySha, baselineBackup, baselineDir, owned);
 				results.Add(applyResult);
 
 				if (applyResult.Succeeded) {
-					updatedAdapters[key] = MergeLedgerEntry(owned, applyResult);
+					updatedAdapters[key] = MergeLedgerEntry(owned, applyResult, instance.Scope);
 				}
 				else {
 					hasFailures = true;
@@ -196,8 +198,8 @@ public sealed class RevocationOrchestrator(
 		bool rawBaseline,
 		bool force) {
 		var isElevated = privilegeChecker.IsElevated();
-		if (scope == TargetScope.System && !isElevated) {
-			throw new ElevationRequiredException("Administrator / root privileges are required to restore system scope.");
+		if (RequiresElevation(scope) && !isElevated) {
+			throw new ElevationRequiredException($"Administrator / root privileges are required to restore --scope {scope.ToString().ToLowerInvariant()}.");
 		}
 
 		var adapterMap = new Dictionary<string, ITargetAdapter>(StringComparer.Ordinal);
@@ -215,15 +217,19 @@ public sealed class RevocationOrchestrator(
 				continue;
 			}
 
-			var detected = adapter.Detect(TargetScope.All);
+			var detected = new List<TargetInstance>();
+			detected.AddRange(adapter.Detect(TargetScope.System));
+			detected.AddRange(adapter.Detect(TargetScope.User));
 			var instance = detected.FirstOrDefault(i => string.Equals(i.InstanceId, entry.InstanceId, StringComparison.Ordinal))
-				?? new TargetInstance(entry.AdapterId, entry.InstanceId, adapter.DisplayName, adapter.SupportedScope);
+				?? new TargetInstance(entry.AdapterId, entry.InstanceId, adapter.DisplayName, entry.Scope ?? scope);
 
 			if (scope != TargetScope.All && instance.Scope != scope) {
 				continue;
 			}
 
-			if (adapter.Mode == TargetMode.Mutating && instance.Scope == TargetScope.System && !isElevated) {
+			if (adapter.Mode is TargetMode.Mutating or TargetMode.DeclarativeExport
+				&& instance.Scope == TargetScope.System
+				&& !isElevated) {
 				throw new ElevationRequiredException(
 					$"Restoring '{instance.DisplayName}' requires elevated privileges.");
 			}
@@ -285,7 +291,10 @@ public sealed class RevocationOrchestrator(
 		return false;
 	}
 
-	private static AdapterLedgerEntry MergeLedgerEntry(AdapterLedgerEntry previous, ApplyResult result) {
+	private static bool RequiresElevation(TargetScope scope) =>
+		scope is TargetScope.System or TargetScope.All;
+
+	private static AdapterLedgerEntry MergeLedgerEntry(AdapterLedgerEntry previous, ApplyResult result, TargetScope instanceScope) {
 		var ownedSet = new HashSet<string>(previous.OwnedSha256, StringComparer.OrdinalIgnoreCase);
 		foreach (var added in result.AddedSha256) {
 			ownedSet.Add(added);
@@ -310,6 +319,6 @@ public sealed class RevocationOrchestrator(
 
 		var sortedOwned = ownedSet.OrderBy(static s => s, StringComparer.Ordinal).ToList();
 		var archivedList = archivedBySha.Values.ToList();
-		return new AdapterLedgerEntry(previous.AdapterId, previous.InstanceId, sortedOwned, archivedList);
+		return new AdapterLedgerEntry(previous.AdapterId, previous.InstanceId, sortedOwned, archivedList, instanceScope);
 	}
 }

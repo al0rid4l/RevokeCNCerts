@@ -42,10 +42,7 @@ public sealed class CaBundleEngine(IFileOwnershipRestorer ownershipRestorer) {
 
 		var dir = Path.GetDirectoryName(outputPath);
 		if (!string.IsNullOrEmpty(dir)) {
-			Directory.CreateDirectory(dir);
-			if (isUserScope) {
-				ownershipRestorer.RestoreUserOwnershipIfSudo(dir);
-			}
+			FileOwnershipHelper.EnsureUserDirectoryOwned(dir, ownershipRestorer, isUserScope);
 		}
 
 		var tmpPath = outputPath + ".tmp." + Guid.NewGuid().ToString("N");

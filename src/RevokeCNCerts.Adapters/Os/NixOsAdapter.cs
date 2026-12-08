@@ -71,14 +71,11 @@ public sealed class NixOsAdapter(
 		var modulePath = plan.Instance.Location ?? ResolveModulePath(plan.Instance.Scope);
 		var isUserScope = plan.Instance.Scope == TargetScope.User;
 		var allEntries = entriesBySha256.Values.ToList();
-		var nixContent = DeclarativeGeneratorEngine.GenerateNixOsModule(allEntries, catalogSerial: 0);
+		var nixContent = DeclarativeGeneratorEngine.GenerateNixOsModule(allEntries, plan.CatalogSerial);
 
 		var dir = Path.GetDirectoryName(modulePath);
 		if (!string.IsNullOrEmpty(dir)) {
-			Directory.CreateDirectory(dir);
-			if (isUserScope) {
-				ownershipRestorer.RestoreUserOwnershipIfSudo(dir);
-			}
+			FileOwnershipHelper.EnsureUserDirectoryOwned(dir, ownershipRestorer, isUserScope);
 		}
 
 		var tmpPath = modulePath + ".tmp." + Guid.NewGuid().ToString("N");

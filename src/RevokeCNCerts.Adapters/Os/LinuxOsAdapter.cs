@@ -17,7 +17,7 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 	public TargetMode Mode => TargetMode.Mutating;
 
 	public TrustStoreModel TrustStoreModel =>
-		engine.DetectDistroTrustKind() is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat
+		IsP11Kit(engine.DetectDistroTrustKind())
 			? TrustStoreModel.ExplicitDistrust
 			: TrustStoreModel.PositiveTrustOnly;
 
@@ -32,6 +32,8 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 				[new TargetInstance(Id, "p11-kit-arch", "Linux p11-kit Trust Store (Arch)", TargetScope.System, engine.GetP11KitBlacklistDirectory(kind))],
 			LinuxDistroTrustKind.P11KitRedHat =>
 				[new TargetInstance(Id, "p11-kit-redhat", "Linux p11-kit Trust Store (RHEL/Fedora)", TargetScope.System, engine.GetP11KitBlacklistDirectory(kind))],
+			LinuxDistroTrustKind.P11KitOpenSuse =>
+				[new TargetInstance(Id, "p11-kit-opensuse", "Linux p11-kit Trust Store (openSUSE)", TargetScope.System, engine.GetP11KitBlacklistDirectory(kind))],
 			LinuxDistroTrustKind.DebianCaCertificates =>
 				[new TargetInstance(Id, "debian-ca-certificates", "Linux ca-certificates (Debian/Ubuntu)", TargetScope.System, "/etc/ca-certificates.conf")],
 			_ => []
@@ -42,7 +44,7 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 		var kind = engine.DetectDistroTrustKind();
 		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, desired);
 
-		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat) {
+		if (IsP11Kit(kind)) {
 			var blocked = engine.ListP11KitBlockedSha256(kind);
 			return TrustStoreFilter.ComputeDelta(blocked, applicable, unsupported, owned, instance);
 		}
@@ -77,32 +79,41 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 		string baselineDir,
 		AdapterLedgerEntry owned) {
 		var kind = engine.DetectDistroTrustKind();
-		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat) {
+		if (IsP11Kit(kind)) {
 			var added = new List<string>(plan.ToAddSha256.Count);
-			foreach (var sha in plan.ToAddSha256) {
-				if (entriesBySha256.TryGetValue(sha, out var entry)) {
-					engine.WriteP11KitDistrust(entry, kind);
-					added.Add(sha);
+			try {
+				foreach (var sha in plan.ToAddSha256) {
+					if (entriesBySha256.TryGetValue(sha, out var entry)) {
+						engine.WriteP11KitDistrust(entry, kind);
+						added.Add(sha);
+					}
 				}
-			}
 
-			var removed = new List<string>(plan.ToRemoveSha256.Count);
-			foreach (var sha in plan.ToRemoveSha256) {
-				if (engine.RemoveP11KitDistrust(kind, sha)) {
-					removed.Add(sha);
+				var removed = new List<string>(plan.ToRemoveSha256.Count);
+				foreach (var sha in plan.ToRemoveSha256) {
+					if (engine.RemoveP11KitDistrust(kind, sha)) {
+						removed.Add(sha);
+					}
 				}
-			}
 
-			if (added.Count > 0 || removed.Count > 0) {
-				engine.RefreshTrustStore(kind);
-			}
+				if (added.Count > 0 || removed.Count > 0) {
+					engine.RefreshTrustStore(kind);
+				}
 
-			return new ApplyResult(plan.Instance, true, added, removed, []);
+				return new ApplyResult(plan.Instance, true, added, removed, []);
+			}
+			catch {
+				foreach (var sha in added) {
+					_ = engine.RemoveP11KitDistrust(kind, sha);
+				}
+
+				throw;
+			}
 		}
 
 		if (kind == LinuxDistroTrustKind.DebianCaCertificates) {
-			var added = engine.ApplyDebianExclusions(plan.ToAddSha256, plan.ToRemoveSha256, baselineBackup, baselineDir);
-			return new ApplyResult(plan.Instance, true, added, plan.ToRemoveSha256, []);
+			var (added, removed) = engine.ApplyDebianExclusionsDetailed(plan.ToAddSha256, plan.ToRemoveSha256, baselineBackup, baselineDir);
+			return new ApplyResult(plan.Instance, true, added, removed, []);
 		}
 
 		return new ApplyResult(plan.Instance, false, [], [], [], ErrorMessage: "Unsupported Linux CA trust layout.");
@@ -113,7 +124,7 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, desired);
 		var unsupportedShas = unsupported.Select(static x => x.Metadata.Sha256).ToList();
 
-		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat) {
+		if (IsP11Kit(kind)) {
 			var blocked = engine.ListP11KitBlockedSha256(kind);
 			var covered = new List<string>();
 			var missing = new List<string>();
@@ -163,7 +174,7 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 		bool rawBaseline,
 		bool force) {
 		var kind = engine.DetectDistroTrustKind();
-		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat) {
+		if (IsP11Kit(kind)) {
 			var anyRemoved = false;
 			foreach (var sha in owned.OwnedSha256) {
 				if (engine.RemoveP11KitDistrust(kind, sha)) {
@@ -182,4 +193,7 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 			engine.RestoreDebianExclusions(owned.OwnedSha256, baselineBackup, baselineDir, rawBaseline, force);
 		}
 	}
+
+	private static bool IsP11Kit(LinuxDistroTrustKind kind) =>
+		kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat or LinuxDistroTrustKind.P11KitOpenSuse;
 }

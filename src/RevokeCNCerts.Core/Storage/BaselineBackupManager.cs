@@ -31,10 +31,7 @@ public sealed class BaselineBackupManager(IFileOwnershipRestorer ownershipRestor
 			return existing;
 		}
 
-		Directory.CreateDirectory(baselineDir);
-		if (isUserScope) {
-			ownershipRestorer.RestoreUserOwnershipIfSudo(baselineDir);
-		}
+		FileOwnershipHelper.EnsureUserDirectoryOwned(baselineDir, ownershipRestorer, isUserScope);
 
 		var originalBytes = File.ReadAllBytes(fullTarget);
 		var originalSha = X509CertificateHelper.ComputeSha256Hex(originalBytes);

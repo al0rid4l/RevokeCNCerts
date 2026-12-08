@@ -7,6 +7,47 @@ public interface IFileOwnershipRestorer {
 	void RestoreUserOwnershipIfSudo(string path);
 }
 
+public static class FileOwnershipHelper {
+	public static void EnsureUserDirectoryOwned(string directoryPath, IFileOwnershipRestorer restorer, bool isUserScope) {
+		if (!isUserScope) {
+			Directory.CreateDirectory(directoryPath);
+			return;
+		}
+
+		var missingAncestors = new List<string>();
+		var current = Path.GetFullPath(directoryPath);
+		while (!string.IsNullOrEmpty(current) && !Directory.Exists(current)) {
+			missingAncestors.Add(current);
+			var parent = Path.GetDirectoryName(current);
+			if (string.Equals(parent, current, StringComparison.Ordinal)) {
+				break;
+			}
+
+			current = parent ?? "";
+		}
+
+		Directory.CreateDirectory(directoryPath);
+		for (var i = missingAncestors.Count - 1; i >= 0; i--) {
+			restorer.RestoreUserOwnershipIfSudo(missingAncestors[i]);
+		}
+	}
+
+	public static void RestoreTreeOwnershipIfSudo(string rootDir, IFileOwnershipRestorer restorer, bool isUserScope) {
+		if (!isUserScope || !Directory.Exists(rootDir)) {
+			return;
+		}
+
+		restorer.RestoreUserOwnershipIfSudo(rootDir);
+		foreach (var subDir in Directory.EnumerateDirectories(rootDir, "*", SearchOption.AllDirectories)) {
+			restorer.RestoreUserOwnershipIfSudo(subDir);
+		}
+
+		foreach (var file in Directory.EnumerateFiles(rootDir, "*", SearchOption.AllDirectories)) {
+			restorer.RestoreUserOwnershipIfSudo(file);
+		}
+	}
+}
+
 public sealed class NoOpFileOwnershipRestorer : IFileOwnershipRestorer {
 	public static readonly NoOpFileOwnershipRestorer Instance = new();
 

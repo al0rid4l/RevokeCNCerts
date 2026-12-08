@@ -112,10 +112,7 @@ public sealed class NativeScheduleEngine(
 	private ScheduleStatus InstallLinuxSystemd(string executablePath, TargetScope scope) {
 		var isUser = scope == TargetScope.User;
 		var unitDir = ResolveSystemdDir(isUser);
-		Directory.CreateDirectory(unitDir);
-		if (isUser) {
-			ownershipRestorer.RestoreUserOwnershipIfSudo(unitDir);
-		}
+		FileOwnershipHelper.EnsureUserDirectoryOwned(unitDir, ownershipRestorer, isUser);
 
 		var servicePath = Path.Combine(unitDir, SystemdServiceName);
 		var timerPath = Path.Combine(unitDir, SystemdTimerName);
@@ -151,21 +148,33 @@ public sealed class NativeScheduleEngine(
 	}
 
 	private ScheduleStatus RemoveLinuxSystemd(TargetScope scope) {
-		var isUser = scope == TargetScope.User;
+		if (scope == TargetScope.All) {
+			_ = RemoveLinuxSystemdSingle(isUser: false);
+			_ = RemoveLinuxSystemdSingle(isUser: true);
+			return new ScheduleStatus(false, "linux-systemd", "Removed system and user systemd sync services and timers.");
+		}
+
+		return RemoveLinuxSystemdSingle(scope == TargetScope.User);
+	}
+
+	private ScheduleStatus RemoveLinuxSystemdSingle(bool isUser) {
 		var unitDir = ResolveSystemdDir(isUser);
 		var servicePath = Path.Combine(unitDir, SystemdServiceName);
 		var timerPath = Path.Combine(unitDir, SystemdTimerName);
 
-		_ = RunSystemctl(isUser, "disable", "--now", SystemdTimerName);
-		if (File.Exists(timerPath)) {
-			File.Delete(timerPath);
+		if (File.Exists(timerPath) || File.Exists(servicePath)) {
+			_ = RunSystemctl(isUser, "disable", "--now", SystemdTimerName);
+			if (File.Exists(timerPath)) {
+				File.Delete(timerPath);
+			}
+
+			if (File.Exists(servicePath)) {
+				File.Delete(servicePath);
+			}
+
+			_ = RunSystemctl(isUser, "daemon-reload");
 		}
 
-		if (File.Exists(servicePath)) {
-			File.Delete(servicePath);
-		}
-
-		_ = RunSystemctl(isUser, "daemon-reload");
 		return new ScheduleStatus(false, "linux-systemd", "Removed systemd sync service and timer.");
 	}
 
@@ -187,10 +196,7 @@ public sealed class NativeScheduleEngine(
 		var plistPath = ResolveLaunchdPlistPath(isUser);
 		var dir = Path.GetDirectoryName(plistPath);
 		if (!string.IsNullOrEmpty(dir)) {
-			Directory.CreateDirectory(dir);
-			if (isUser) {
-				ownershipRestorer.RestoreUserOwnershipIfSudo(dir);
-			}
+			FileOwnershipHelper.EnsureUserDirectoryOwned(dir, ownershipRestorer, isUser);
 		}
 
 		var doc = new XDocument(
@@ -214,7 +220,7 @@ public sealed class NativeScheduleEngine(
 						new XElement("integer", 0)))));
 
 		WriteFileAtomic(plistPath, doc.ToString(SaveOptions.None) + "\n", isUser);
-		var res = process.Run("launchctl", ["load", "-w", plistPath]);
+		var res = RunLaunchctl(isUser, "load", "-w", plistPath);
 		if (res.ExitCode != 0) {
 			throw new AdapterOperationException($"Failed to load launchd plist (exit {res.ExitCode}): {res.StdErr.Trim()}");
 		}
@@ -223,10 +229,19 @@ public sealed class NativeScheduleEngine(
 	}
 
 	private ScheduleStatus RemoveMacOs(TargetScope scope) {
-		var isUser = scope == TargetScope.User;
+		if (scope == TargetScope.All) {
+			_ = RemoveMacOsSingle(isUser: false);
+			_ = RemoveMacOsSingle(isUser: true);
+			return new ScheduleStatus(false, "macos-launchd", "Removed system and user launchd sync jobs.");
+		}
+
+		return RemoveMacOsSingle(scope == TargetScope.User);
+	}
+
+	private ScheduleStatus RemoveMacOsSingle(bool isUser) {
 		var plistPath = ResolveLaunchdPlistPath(isUser);
 		if (File.Exists(plistPath)) {
-			_ = process.Run("launchctl", ["unload", "-w", plistPath]);
+			_ = RunLaunchctl(isUser, "unload", "-w", plistPath);
 			File.Delete(plistPath);
 		}
 
@@ -241,8 +256,39 @@ public sealed class NativeScheduleEngine(
 	}
 
 	private ProcessResult RunSystemctl(bool isUser, params string[] args) {
+		if (isUser) {
+			var sudoUser = Environment.GetEnvironmentVariable("SUDO_USER");
+			var sudoUid = Environment.GetEnvironmentVariable("SUDO_UID");
+			if (!OperatingSystem.IsWindows()
+				&& Environment.IsPrivilegedProcess
+				&& !string.IsNullOrWhiteSpace(sudoUser)
+				&& !string.Equals(sudoUser, "root", StringComparison.Ordinal)
+				&& !string.IsNullOrWhiteSpace(sudoUid)) {
+				var wrapped = new List<string> {
+					"-u", sudoUser, "--", "env", $"XDG_RUNTIME_DIR=/run/user/{sudoUid}", "systemctl", "--user"
+				};
+				wrapped.AddRange(args);
+				return process.Run("runuser", wrapped);
+			}
+		}
+
 		var fullArgs = isUser ? ["--user", .. args] : args;
 		return process.Run("systemctl", fullArgs);
+	}
+
+	private ProcessResult RunLaunchctl(bool isUser, params string[] args) {
+		if (isUser) {
+			var sudoUid = Environment.GetEnvironmentVariable("SUDO_UID");
+			if (!OperatingSystem.IsWindows()
+				&& Environment.IsPrivilegedProcess
+				&& !string.IsNullOrWhiteSpace(sudoUid)) {
+				var wrapped = new List<string> { "asuser", sudoUid, "launchctl" };
+				wrapped.AddRange(args);
+				return process.Run("launchctl", wrapped);
+			}
+		}
+
+		return process.Run("launchctl", args);
 	}
 
 	private string ResolveSystemdDir(bool isUser) {

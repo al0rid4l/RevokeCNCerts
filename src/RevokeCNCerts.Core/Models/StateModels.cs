@@ -9,9 +9,10 @@ public sealed record AdapterLedgerEntry(
 	string AdapterId,
 	string InstanceId,
 	IReadOnlyList<string> OwnedSha256,
-	IReadOnlyList<ArchivedCert> ArchivedCerts) {
-	public static AdapterLedgerEntry Empty(string adapterId, string instanceId) =>
-		new(adapterId, instanceId, [], []);
+	IReadOnlyList<ArchivedCert> ArchivedCerts,
+	TargetScope? Scope = null) {
+	public static AdapterLedgerEntry Empty(string adapterId, string instanceId, TargetScope? scope = null) =>
+		new(adapterId, instanceId, [], [], scope);
 }
 
 public sealed record OwnedLedger(

@@ -25,10 +25,7 @@ public sealed class ConfigStore(IFileOwnershipRestorer ownershipRestorer) {
 	public void Save(string path, UserConfig config, bool isUserScope = false) {
 		var dir = Path.GetDirectoryName(path);
 		if (!string.IsNullOrEmpty(dir)) {
-			Directory.CreateDirectory(dir);
-			if (isUserScope) {
-				ownershipRestorer.RestoreUserOwnershipIfSudo(dir);
-			}
+			FileOwnershipHelper.EnsureUserDirectoryOwned(dir, ownershipRestorer, isUserScope);
 		}
 
 		var json = JsonSerializer.Serialize(config, CoreJsonContext.Default.UserConfig);

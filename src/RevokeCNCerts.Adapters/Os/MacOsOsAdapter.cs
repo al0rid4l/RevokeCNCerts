@@ -46,12 +46,26 @@ public sealed class MacOsOsAdapter(MacOsTrustEngine engine) : ITargetAdapter {
 		var added = new List<string>(plan.ToAddSha256.Count);
 		var archived = new List<ArchivedCert>(plan.ToAddSha256.Count);
 
-		foreach (var sha in plan.ToAddSha256) {
-			if (entriesBySha256.TryGetValue(sha, out var entry)) {
-				engine.AddDeniedCertificate(entry.Certificate.RawDer);
-				added.Add(sha);
-				archived.Add(new ArchivedCert(entry.Metadata.Id, sha, entry.Certificate.Base64Der));
+		try {
+			foreach (var sha in plan.ToAddSha256) {
+				if (entriesBySha256.TryGetValue(sha, out var entry)) {
+					engine.AddDeniedCertificate(entry.Certificate.RawDer);
+					added.Add(sha);
+					archived.Add(new ArchivedCert(entry.Metadata.Id, sha, entry.Certificate.Base64Der));
+				}
 			}
+		}
+		catch {
+			foreach (var cert in archived) {
+				try {
+					engine.RemoveDeniedCertificate(Convert.FromBase64String(cert.Base64Der));
+				}
+				catch (AdapterOperationException) {
+					// Best-effort rollback without masking original error.
+				}
+			}
+
+			throw;
 		}
 
 		var archivedBySha = owned.ArchivedCerts.ToDictionary(static a => a.Sha256, StringComparer.OrdinalIgnoreCase);

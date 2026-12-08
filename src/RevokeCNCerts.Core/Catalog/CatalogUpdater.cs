@@ -4,13 +4,16 @@ using System.Text.Json;
 using RevokeCNCerts.Core.Crypto;
 using RevokeCNCerts.Core.Models;
 using RevokeCNCerts.Core.Serialization;
+using RevokeCNCerts.Core.Storage;
 
 namespace RevokeCNCerts.Core.Catalog;
 
 public sealed record CatalogUpdateOptions(
 	IReadOnlyDictionary<string, string> TrustedPublicKeysById,
 	bool VerifySignature = true,
-	bool AllowDowngrade = false);
+	bool AllowDowngrade = false,
+	string? CustomPublicKeyPem = null,
+	bool IsUserScope = false);
 
 public sealed record CatalogUpdateResult(
 	int PreviousSerial,
@@ -19,8 +22,9 @@ public sealed record CatalogUpdateResult(
 	string ActiveCatalogDir,
 	IReadOnlyList<string> Warnings);
 
-public sealed class CatalogUpdater(ICatalogHttpClient http) {
+public sealed class CatalogUpdater(ICatalogHttpClient http, IFileOwnershipRestorer? ownershipRestorer = null) {
 	private static readonly string[] RequiredManifestFiles = ["index.json", "checksums.sha256", "base-roots.pem"];
+	private readonly IFileOwnershipRestorer _ownershipRestorer = ownershipRestorer ?? NoOpFileOwnershipRestorer.Instance;
 
 	public async Task<CatalogUpdateResult> UpdateAsync(
 		Uri baseUrl,
@@ -45,7 +49,12 @@ public sealed class CatalogUpdater(ICatalogHttpClient http) {
 		if (options.VerifySignature) {
 			sigBytes = await http.GetBytesAsync(new Uri(normalizedBase, "release-manifest.json.sig"), ct).ConfigureAwait(false);
 			var sigText = Encoding.UTF8.GetString(sigBytes);
-			CatalogSignatureVerifier.VerifyManifest(manifestBytes, sigText, manifest.KeyId, options.TrustedPublicKeysById);
+			CatalogSignatureVerifier.VerifyManifest(
+				manifestBytes,
+				sigText,
+				manifest.KeyId,
+				options.TrustedPublicKeysById,
+				options.CustomPublicKeyPem);
 		}
 		else {
 			warnings.Add("Signature verification is disabled (verify_signature=false). Proceeding without cryptographic authenticity check.");
@@ -60,7 +69,7 @@ public sealed class CatalogUpdater(ICatalogHttpClient http) {
 
 		var parentDir = Path.GetDirectoryName(fullTargetDir)
 			?? throw new CatalogIntegrityException($"Cannot resolve parent directory for '{fullTargetDir}'.");
-		Directory.CreateDirectory(parentDir);
+		FileOwnershipHelper.EnsureUserDirectoryOwned(parentDir, _ownershipRestorer, options.IsUserScope);
 
 		var stagingDir = Path.Combine(parentDir, Path.GetFileName(fullTargetDir) + ".staging." + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(stagingDir);
@@ -130,6 +139,11 @@ public sealed class CatalogUpdater(ICatalogHttpClient http) {
 			_ = CatalogLoader.LoadAndVerify(stagingDir);
 
 			SwapAtomically(stagingDir, fullTargetDir);
+			FileOwnershipHelper.RestoreTreeOwnershipIfSudo(fullTargetDir, _ownershipRestorer, options.IsUserScope);
+			if (Directory.Exists(fullTargetDir + ".prev")) {
+				FileOwnershipHelper.RestoreTreeOwnershipIfSudo(fullTargetDir + ".prev", _ownershipRestorer, options.IsUserScope);
+			}
+
 			return new CatalogUpdateResult(currentSerial, manifest.Serial, Updated: true, fullTargetDir, warnings);
 		}
 		catch {

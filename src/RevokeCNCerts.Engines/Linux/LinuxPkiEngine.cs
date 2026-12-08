@@ -15,6 +15,7 @@ namespace RevokeCNCerts.Engines.Linux;
 public enum LinuxDistroTrustKind {
 	P11KitArch,
 	P11KitRedHat,
+	P11KitOpenSuse,
 	DebianCaCertificates,
 	Unknown
 }
@@ -40,6 +41,11 @@ public sealed class LinuxPkiEngine(
 			return LinuxDistroTrustKind.P11KitRedHat;
 		}
 
+		if (Directory.Exists(CombineRoot("etc", "pki", "trust", "blacklist"))
+			|| Directory.Exists(CombineRoot("etc", "pki", "trust"))) {
+			return LinuxDistroTrustKind.P11KitOpenSuse;
+		}
+
 		if (File.Exists(CombineRoot("etc", "ca-certificates.conf"))) {
 			return LinuxDistroTrustKind.DebianCaCertificates;
 		}
@@ -51,6 +57,7 @@ public sealed class LinuxPkiEngine(
 		kind switch {
 			LinuxDistroTrustKind.P11KitArch => CombineRoot("etc", "ca-certificates", "trust-source", "blacklist"),
 			LinuxDistroTrustKind.P11KitRedHat => CombineRoot("etc", "pki", "ca-trust", "source", "blacklist"),
+			LinuxDistroTrustKind.P11KitOpenSuse => CombineRoot("etc", "pki", "trust", "blacklist"),
 			_ => throw new AdapterOperationException($"Distro kind '{kind}' does not use p11-kit blacklist.")
 		};
 
@@ -62,18 +69,29 @@ public sealed class LinuxPkiEngine(
 		}
 
 		foreach (var file in Directory.EnumerateFiles(dir)) {
-			var name = Path.GetFileName(file);
-			if (name.StartsWith(ManagedFilePrefix, StringComparison.Ordinal)
-				&& name.EndsWith(ManagedFileSuffix, StringComparison.Ordinal)) {
-				var sha = name[ManagedFilePrefix.Length..^ManagedFileSuffix.Length];
-				if (sha.Length == 64) {
-					result.Add(sha);
-					continue;
-				}
-			}
-
 			try {
 				var text = File.ReadAllText(file, Encoding.UTF8);
+				if (string.IsNullOrWhiteSpace(text)) {
+					continue;
+				}
+
+				var name = Path.GetFileName(file);
+				if (name.StartsWith(ManagedFilePrefix, StringComparison.Ordinal)
+					&& name.EndsWith(ManagedFileSuffix, StringComparison.Ordinal)) {
+					if (!text.Contains("x-distrusted: true", StringComparison.Ordinal)) {
+						continue;
+					}
+
+					var expectedSha = name[ManagedFilePrefix.Length..^ManagedFileSuffix.Length];
+					foreach (var cert in X509CertificateHelper.LoadPemBundle(text)) {
+						if (string.Equals(cert.Sha256, expectedSha, StringComparison.OrdinalIgnoreCase)) {
+							result.Add(cert.Sha256);
+						}
+					}
+
+					continue;
+				}
+
 				foreach (var cert in X509CertificateHelper.LoadPemBundle(text)) {
 					result.Add(cert.Sha256);
 				}
@@ -152,6 +170,13 @@ public sealed class LinuxPkiEngine(
 		IReadOnlyList<string> toExcludeSha256,
 		IReadOnlyList<string> toReEnableSha256,
 		BaselineBackupManager baselineBackup,
+		string baselineDir) =>
+		ApplyDebianExclusionsDetailed(toExcludeSha256, toReEnableSha256, baselineBackup, baselineDir).Added;
+
+	public (IReadOnlyList<string> Added, IReadOnlyList<string> Removed) ApplyDebianExclusionsDetailed(
+		IReadOnlyList<string> toExcludeSha256,
+		IReadOnlyList<string> toReEnableSha256,
+		BaselineBackupManager baselineBackup,
 		string baselineDir) {
 		var confPath = CombineRoot("etc", "ca-certificates.conf");
 		var shareRoot = CombineRoot("usr", "share", "ca-certificates");
@@ -159,11 +184,10 @@ public sealed class LinuxPkiEngine(
 			throw new AdapterOperationException($"Debian ca-certificates configuration not found at '{confPath}'.");
 		}
 
-		_ = baselineBackup.CaptureFirstTouchIfAbsent(baselineDir, "os-linux", confPath, isUserScope: false);
-
 		var excludeSet = new HashSet<string>(toExcludeSha256, StringComparer.OrdinalIgnoreCase);
 		var reEnableSet = new HashSet<string>(toReEnableSha256, StringComparer.OrdinalIgnoreCase);
 		var newlyExcluded = new List<string>();
+		var actuallyReEnabled = new List<string>();
 		var lines = File.ReadAllLines(confPath, Encoding.UTF8);
 		var changed = false;
 
@@ -175,7 +199,7 @@ public sealed class LinuxPkiEngine(
 			}
 
 			var isExcluded = trimmed.StartsWith('!');
-			var relPath = isExcluded ? trimmed[1..] : trimmed;
+			var relPath = isExcluded ? trimmed[1..].TrimStart() : trimmed;
 			var certPath = Path.Combine(shareRoot, relPath.Replace('/', Path.DirectorySeparatorChar));
 			if (!File.Exists(certPath)) {
 				continue;
@@ -192,10 +216,14 @@ public sealed class LinuxPkiEngine(
 			else if (isExcluded && shas.Any(s => reEnableSet.Contains(s))) {
 				lines[i] = relPath;
 				changed = true;
+				foreach (var sha in shas.Where(s => reEnableSet.Contains(s))) {
+					actuallyReEnabled.Add(sha);
+				}
 			}
 		}
 
 		if (changed) {
+			_ = baselineBackup.CaptureFirstTouchIfAbsent(baselineDir, "os-linux", confPath, isUserScope: false);
 			var tmpPath = confPath + ".tmp." + Guid.NewGuid().ToString("N");
 			File.WriteAllText(tmpPath, string.Join('\n', lines) + "\n", Utf8NoBom);
 			File.Move(tmpPath, confPath, overwrite: true);
@@ -203,7 +231,7 @@ public sealed class LinuxPkiEngine(
 			RefreshTrustStore(LinuxDistroTrustKind.DebianCaCertificates);
 		}
 
-		return newlyExcluded;
+		return (newlyExcluded, actuallyReEnabled);
 	}
 
 	public void RestoreDebianExclusions(
@@ -262,9 +290,10 @@ public sealed class LinuxPkiEngine(
 
 	public void RefreshTrustStore(LinuxDistroTrustKind kind) {
 		ProcessResult result = kind switch {
-			LinuxDistroTrustKind.P11KitRedHat => process.Run("update-ca-trust", ["extract"]),
-			LinuxDistroTrustKind.P11KitArch => process.Run("trust", ["extract-compat"]),
-			LinuxDistroTrustKind.DebianCaCertificates => process.Run("update-ca-certificates", []),
+			LinuxDistroTrustKind.P11KitRedHat => process.Run(ResolveExecutable("update-ca-trust", "/usr/bin/update-ca-trust"), ["extract"]),
+			LinuxDistroTrustKind.P11KitArch => process.Run(ResolveExecutable("trust", "/usr/bin/trust"), ["extract-compat"]),
+			LinuxDistroTrustKind.P11KitOpenSuse => process.Run(ResolveExecutable("update-ca-certificates", "/usr/sbin/update-ca-certificates"), []),
+			LinuxDistroTrustKind.DebianCaCertificates => process.Run(ResolveExecutable("update-ca-certificates", "/usr/sbin/update-ca-certificates"), []),
 			_ => throw new AdapterOperationException($"Unsupported Linux trust store kind: {kind}.")
 		};
 
@@ -273,6 +302,11 @@ public sealed class LinuxPkiEngine(
 				$"Failed to refresh Linux trust store ({kind}, exit {result.ExitCode}): {result.StdErr.Trim()}");
 		}
 	}
+
+	private string ResolveExecutable(string bareName, string standardAbsolutePath) =>
+		string.Equals(rootPrefix, "/", StringComparison.Ordinal) && File.Exists(standardAbsolutePath)
+			? standardAbsolutePath
+			: bareName;
 
 	public void WriteUserScopedFile(string path, string content) {
 		var dir = Path.GetDirectoryName(path);

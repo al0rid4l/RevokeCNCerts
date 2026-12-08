@@ -23,13 +23,13 @@ public static class CatalogSignatureVerifier {
 		new Dictionary<string, string>(StringComparer.Ordinal) {
 			["official-2026-primary"] =
 				"-----BEGIN PUBLIC KEY-----\n" +
-				"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEf9V8g4q0m8bP3eS1eJ8j6k4S4wT2\n" +
-				"8B4zQ2S4m4K8b2A0o2S6g8M4v6Y2k8S4w2E6g8M4v6Y2k8S4w2E6g8M4vQ==\n" +
+				"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2hmawMHznkQ7tu92SNdwIhXTB1uR\n" +
+				"84KHfUq+2S5CCOWnlqaiC+G7o3pSdY1LNmti5Rl1+9I+swuOQtBOAZMOew==\n" +
 				"-----END PUBLIC KEY-----",
 			["official-2026-standby"] =
 				"-----BEGIN PUBLIC KEY-----\n" +
-				"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEr8S6g4M2v0Y8k6S4w2E0g8M6v4Y2\n" +
-				"k0S8w6E4g2M0v8Y6k4S2w0E8g6M4v2Y0k8S6w4E2g0M8v6Y4k2S0w8E6gQ==\n" +
+				"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGNhSbj6fGEdu4J5apH+SzDhq7XV2\n" +
+				"DLBmC6RvEckICLwq/XWwyUvrYuHf4DB5P1rEetUvC3YossRhMVWnCdFouA==\n" +
 				"-----END PUBLIC KEY-----"
 		};
 
@@ -37,9 +37,17 @@ public static class CatalogSignatureVerifier {
 		ReadOnlySpan<byte> manifestBytes,
 		string base64Signature,
 		string keyId,
-		IReadOnlyDictionary<string, string> trustedPublicKeysById) {
-		if (string.IsNullOrWhiteSpace(keyId) || !trustedPublicKeysById.TryGetValue(keyId, out var publicKeyPem)) {
+		IReadOnlyDictionary<string, string> trustedPublicKeysById,
+		string? customPublicKeyPem = null) {
+		string publicKeyPem;
+		if (!string.IsNullOrWhiteSpace(customPublicKeyPem)) {
+			publicKeyPem = customPublicKeyPem;
+		}
+		else if (string.IsNullOrWhiteSpace(keyId) || !trustedPublicKeysById.TryGetValue(keyId, out var builtInKey)) {
 			throw new CatalogSecurityException($"Untrusted or unknown catalog signing key_id '{keyId}'.");
+		}
+		else {
+			publicKeyPem = builtInKey;
 		}
 
 		byte[] signatureBytes;
