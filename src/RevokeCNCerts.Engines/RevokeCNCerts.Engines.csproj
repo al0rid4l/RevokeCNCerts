@@ -67,6 +67,10 @@
 		</Compile>
 	</ItemGroup> -->
   <ItemGroup>
+    <InternalsVisibleTo Include="RevokeCNCerts.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../RevokeCNCerts.Core/RevokeCNCerts.Core.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="ZString" />

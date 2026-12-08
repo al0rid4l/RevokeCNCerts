@@ -49,6 +49,176 @@ public sealed class NssKey4ReaderTests : IDisposable {
 		Assert.Equal(NssKeyStatus.MissingOrCorrupt, material.Status);
 	}
 
+	[Fact]
+	public void TryReadEmptyPasswordKeyReturnsMissingOrCorruptOnCorruptAsn1NotPrimaryPasswordLocked() {
+		var key4Path = Path.Combine(_tempRoot, "key4-corrupt.db");
+		WriteCustomPasswordMetadata(key4Path, RandomNumberGenerator.GetBytes(20), [0xFF, 0x01, 0x02]);
+
+		var material = NssKey4Reader.TryReadEmptyPasswordKey(key4Path);
+
+		Assert.Equal(NssKeyStatus.MissingOrCorrupt, material.Status);
+	}
+
+	[Fact]
+	public void TryReadEmptyPasswordKeyReturnsMissingOrCorruptOnUnsupportedPbeOid() {
+		var key4Path = Path.Combine(_tempRoot, "key4-unsupported-oid.db");
+		var writer = new AsnWriter(AsnEncodingRules.DER);
+		using (writer.PushSequence()) {
+			using (writer.PushSequence()) {
+				writer.WriteObjectIdentifier("1.2.840.113549.1.5.1"); // unsupported legacy MD2+DES
+				writer.WriteNull();
+			}
+
+			writer.WriteOctetString(new byte[16]);
+		}
+
+		WriteCustomPasswordMetadata(key4Path, RandomNumberGenerator.GetBytes(20), writer.Encode());
+
+		var material = NssKey4Reader.TryReadEmptyPasswordKey(key4Path);
+
+		Assert.Equal(NssKeyStatus.MissingOrCorrupt, material.Status);
+		Assert.Contains("1.2.840.113549.1.5.1", material.Details, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void TryReadEmptyPasswordKeyUnwrapsMozillaLegacy3DesCbc() {
+		var key4Path = Path.Combine(_tempRoot, "key4-legacy-3des.db");
+		var globalSalt = RandomNumberGenerator.GetBytes(20);
+		var entrySalt = RandomNumberGenerator.GetBytes(20);
+		var checkDer = EncryptMozillaLegacy3Des(globalSalt, entrySalt, "", "password-check"u8.ToArray());
+		WriteCustomPasswordMetadata(key4Path, globalSalt, checkDer);
+
+		var unlocked = NssKey4Reader.TryReadEmptyPasswordKey(key4Path);
+		Assert.Equal(NssKeyStatus.Unlocked, unlocked.Status);
+
+		var lockedPath = Path.Combine(_tempRoot, "key4-legacy-3des-locked.db");
+		var lockedDer = EncryptMozillaLegacy3Des(globalSalt, entrySalt, "LockedPw!", "password-check"u8.ToArray());
+		WriteCustomPasswordMetadata(lockedPath, globalSalt, lockedDer);
+
+		var locked = NssKey4Reader.TryReadEmptyPasswordKey(lockedPath);
+		Assert.Equal(NssKeyStatus.PrimaryPasswordLocked, locked.Status);
+	}
+
+	[Fact]
+	public void TripleDesCbcDecryptorMatchesNistKnownAnswerVector() {
+		// Standard FIPS 46-3 / NIST 3-key TDEA vector:
+		// K1=0123456789ABCDEF, K2=23456789ABCDEF01, K3=456789ABCDEF0123
+		// Plaintext="Now is t" (4E6F772069732074), IV=0000000000000000 -> ECB/CBC first block = 314F8327FA7A09A8
+		var key24 = Convert.FromHexString("0123456789ABCDEF23456789ABCDEF01456789ABCDEF0123");
+		var iv8 = new byte[8];
+		var plain = "Now is t"u8.ToArray();
+		var ct = TripleDesCbcDecryptor.EncryptCbcPkcs7(key24, iv8, plain);
+
+		Assert.Equal("314F8327FA7A09A8", Convert.ToHexString(ct.AsSpan(0, 8)));
+		Assert.True(TripleDesCbcDecryptor.TryDecryptCbcPkcs7(key24, iv8, ct, out var decrypted));
+		Assert.Equal(plain, decrypted);
+	}
+
+	[Fact]
+	public void VerifyPbmac1SignatureRejectsUnknownPrfAndMacOids() {
+		var globalSalt = RandomNumberGenerator.GetBytes(20);
+		var writer = new AsnWriter(AsnEncodingRules.DER);
+		using (writer.PushSequence()) {
+			using (writer.PushSequence()) {
+				writer.WriteObjectIdentifier("1.2.840.113549.1.5.14");
+				using (writer.PushSequence()) {
+					using (writer.PushSequence()) {
+						writer.WriteObjectIdentifier("1.2.840.113549.1.5.12");
+						using (writer.PushSequence()) {
+							writer.WriteOctetString(RandomNumberGenerator.GetBytes(16));
+							writer.WriteInteger(1);
+							writer.WriteInteger(32);
+							using (writer.PushSequence()) {
+								writer.WriteObjectIdentifier("1.2.840.113549.2.11"); // hmacWithSHA512 (unsupported)
+							}
+						}
+					}
+
+					using (writer.PushSequence()) {
+						writer.WriteObjectIdentifier("1.2.840.113549.2.9");
+					}
+				}
+			}
+
+			writer.WriteOctetString(new byte[32]);
+		}
+
+		Assert.False(NssKey4Reader.VerifyPbmac1Signature(globalSalt, writer.Encode(), 1u, 0xCE536358u, [0xCE, 0x53, 0x43, 0x5A]));
+	}
+
+	private static void WriteCustomPasswordMetadata(string key4Path, byte[] globalSalt, byte[] pwCheckBlob) {
+		using var conn = new SqliteConnection($"Data Source={key4Path};Pooling=False");
+		conn.Open();
+		using var cmd = conn.CreateCommand();
+		cmd.CommandText = """
+			CREATE TABLE metadata (id PRIMARY KEY UNIQUE ON CONFLICT REPLACE, item1, item2);
+			CREATE TABLE nssPrivate (id PRIMARY KEY UNIQUE ON CONFLICT ABORT, a11, a102);
+			INSERT INTO metadata (id, item1, item2) VALUES ('password', $salt, $check);
+			""";
+		cmd.Parameters.AddWithValue("$salt", globalSalt);
+		cmd.Parameters.AddWithValue("$check", pwCheckBlob);
+		cmd.ExecuteNonQuery();
+	}
+
+	private static byte[] EncryptMozillaLegacy3Des(byte[] globalSalt, byte[] entrySalt, string password, byte[] plaintext) {
+		byte[] hp;
+		using (var sha1 = IncrementalHash.CreateHash(HashAlgorithmName.SHA1)) {
+			sha1.AppendData(globalSalt);
+			sha1.AppendData(Encoding.UTF8.GetBytes(password));
+			hp = sha1.GetHashAndReset();
+		}
+
+		byte[] chp;
+		using (var sha1 = IncrementalHash.CreateHash(HashAlgorithmName.SHA1)) {
+			sha1.AppendData(hp);
+			sha1.AppendData(entrySalt);
+			chp = sha1.GetHashAndReset();
+		}
+
+		var pes = new byte[20];
+		entrySalt.AsSpan(0, Math.Min(entrySalt.Length, 20)).CopyTo(pes);
+
+		byte[] k1;
+		using (var hmac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA1, chp)) {
+			hmac.AppendData(pes);
+			hmac.AppendData(entrySalt);
+			k1 = hmac.GetHashAndReset();
+		}
+
+		byte[] tk;
+		using (var hmac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA1, chp)) {
+			hmac.AppendData(pes);
+			tk = hmac.GetHashAndReset();
+		}
+
+		byte[] k2;
+		using (var hmac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA1, chp)) {
+			hmac.AppendData(tk);
+			hmac.AppendData(entrySalt);
+			k2 = hmac.GetHashAndReset();
+		}
+
+		var keyAndIv = new byte[40];
+		k1.CopyTo(keyAndIv, 0);
+		k2.CopyTo(keyAndIv, 20);
+		var ciphertext = TripleDesCbcDecryptor.EncryptCbcPkcs7(keyAndIv.AsSpan(0, 24), keyAndIv.AsSpan(32, 8), plaintext);
+
+		var writer = new AsnWriter(AsnEncodingRules.DER);
+		using (writer.PushSequence()) {
+			using (writer.PushSequence()) {
+				writer.WriteObjectIdentifier("1.2.840.113549.1.12.5.1.3");
+				using (writer.PushSequence()) {
+					writer.WriteOctetString(entrySalt);
+					writer.WriteInteger(1);
+				}
+			}
+
+			writer.WriteOctetString(ciphertext);
+		}
+
+		return writer.Encode();
+	}
+
 	internal static void CreateSyntheticPbes2Key4Db(
 		string key4Path,
 		string primaryPassword,
