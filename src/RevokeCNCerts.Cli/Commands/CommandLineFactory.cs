@@ -44,6 +44,7 @@ internal static class CommandLineFactory {
 		var targets = new List<string>();
 		string? catalogPath = null;
 		var format = "text";
+		var forceBrowserPolicy = false;
 
 		var cmd = new Command("plan", "Dry-run policy evaluation without modifying trust stores") {
 			new HelpOption(),
@@ -55,7 +56,8 @@ internal static class CommandLineFactory {
 			{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) },
 			{ "target=", "Restrict to specific adapter ID (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { targets.Add(v); } } },
 			{ "catalog=", "Explicit catalog directory path", v => catalogPath = v },
-			{ "format=", "Output format (text|json)", v => format = v ?? "text" }
+			{ "format=", "Output format (text|json)", v => format = v ?? "text" },
+			{ "force-browser-policy", "Force writing Windows/macOS Chromium enterprise policies (managed endpoints only)", v => forceBrowserPolicy = v is not null }
 		};
 
 		cmd.Add((_, _) => ValueTask.FromResult(runner.RunPlan(new PolicyCommandOptions {
@@ -67,7 +69,8 @@ internal static class CommandLineFactory {
 			Scope = scope,
 			Targets = targets,
 			CatalogPath = catalogPath,
-			Format = format
+			Format = format,
+			ForceBrowserPolicy = forceBrowserPolicy
 		})));
 
 		return cmd;
@@ -85,6 +88,7 @@ internal static class CommandLineFactory {
 		var format = "text";
 		var yes = false;
 		var noSave = false;
+		var forceBrowserPolicy = false;
 
 		var cmd = new Command("apply", "Apply desired revocation policy to detected targets") {
 			new HelpOption(),
@@ -98,7 +102,8 @@ internal static class CommandLineFactory {
 			{ "catalog=", "Explicit catalog directory path", v => catalogPath = v },
 			{ "format=", "Output format (text|json)", v => format = v ?? "text" },
 			{ "y|yes", "Confirm non-interactive execution", v => yes = v is not null },
-			{ "no-save", "Do not persist effective policy back to config.json", v => noSave = v is not null }
+			{ "no-save", "Do not persist effective policy back to config.json", v => noSave = v is not null },
+			{ "force-browser-policy", "Force writing Windows/macOS Chromium enterprise policies (managed endpoints only)", v => forceBrowserPolicy = v is not null }
 		};
 
 		cmd.Add((_, _) => ValueTask.FromResult(runner.RunApply(new ApplyCommandOptions {
@@ -112,7 +117,8 @@ internal static class CommandLineFactory {
 			CatalogPath = catalogPath,
 			Format = format,
 			Yes = yes,
-			NoSave = noSave
+			NoSave = noSave,
+			ForceBrowserPolicy = forceBrowserPolicy
 		})));
 
 		return cmd;

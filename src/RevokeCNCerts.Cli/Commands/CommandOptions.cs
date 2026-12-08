@@ -13,6 +13,7 @@ internal record PolicyCommandOptions {
 	public IReadOnlyList<string> Targets { get; init; } = [];
 	public string? CatalogPath { get; init; }
 	public string Format { get; init; } = "text";
+	public bool ForceBrowserPolicy { get; init; }
 }
 
 internal sealed record ApplyCommandOptions : PolicyCommandOptions {

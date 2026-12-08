@@ -49,7 +49,8 @@ public sealed record UserConfig(
 	DesiredPolicy? Policy = null,
 	AllowlistConfig? Allowlist = null,
 	IReadOnlyList<string>? DisabledAdapters = null,
-	string? Proxy = null) {
+	string? Proxy = null,
+	bool ForceBrowserPolicy = false) {
 	public const string DefaultCatalogUrl = "https://github.com/al0rid4l/RevokeCNCerts/releases/latest/download/";
 
 	public string CatalogUrl { get; init; } = string.IsNullOrWhiteSpace(CatalogUrl) ? DefaultCatalogUrl : CatalogUrl;

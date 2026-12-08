@@ -29,6 +29,7 @@ internal sealed class CommandRunner(
 		try {
 			var scope = ResolveEffectiveScope(options.Scope);
 			var (config, paths, allowlist) = LoadPolicyContext(scope);
+			ApplyBrowserPolicySetting(options.ForceBrowserPolicy || config.ForceBrowserPolicy);
 			var policy = MergePolicy(config.Policy, options);
 			var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
 			var ledger = StateLedgerStore.LoadOrEmpty(paths.StateFile);
@@ -79,6 +80,7 @@ internal sealed class CommandRunner(
 			}
 
 			var (config, paths, allowlist) = LoadPolicyContext(scope);
+			ApplyBrowserPolicySetting(options.ForceBrowserPolicy || config.ForceBrowserPolicy);
 			var policy = MergePolicy(config.Policy, options);
 			var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
 			var ledger = StateLedgerStore.LoadOrEmpty(paths.StateFile);
@@ -119,7 +121,10 @@ internal sealed class CommandRunner(
 			services.StateLedgerStore.Save(paths.StateFile, summary.UpdatedLedger, isUserScope);
 
 			if (!summary.HasFailures && !options.NoSave) {
-				var updatedConfig = config with { Policy = policy };
+				var updatedConfig = config with {
+					Policy = policy,
+					ForceBrowserPolicy = options.ForceBrowserPolicy || config.ForceBrowserPolicy
+				};
 				services.ConfigStore.Save(paths.ConfigFile, updatedConfig, isUserScope);
 			}
 
@@ -231,6 +236,7 @@ internal sealed class CommandRunner(
 			var usrCfg = ConfigStore.LoadOrDefault(services.UserPaths.ConfigFile);
 
 			var activeConfig = sysExists ? sysCfg : (usrExists ? usrCfg : UserConfig.Default);
+			ApplyBrowserPolicySetting(activeConfig.ForceBrowserPolicy);
 			var allowlist = ConfigStore.MergeAllowlists(sysCfg.Allowlist, usrCfg.Allowlist);
 			var catalog = ResolveCatalog(options.CatalogPath, activeConfig.CatalogPath);
 			var targetFilter = ToSet(options.Targets);
@@ -555,6 +561,7 @@ internal sealed class CommandRunner(
 			var scope = ResolveEffectiveScope(options.Scope);
 			var isUserScope = scope == TargetScope.User;
 			var (config, paths, allowlist) = LoadPolicyContext(scope);
+			ApplyBrowserPolicySetting(options.ForceBrowserPolicy || config.ForceBrowserPolicy);
 			var policy = MergePolicy(config.Policy, options);
 			var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
 			var selected = RevocationSelector.Select(catalog, policy, allowlist, services.PlatformKey, DateTimeOffset.UtcNow);
@@ -579,6 +586,12 @@ internal sealed class CommandRunner(
 		}
 		catch (UnauthorizedAccessException ex) {
 			return Fail($"Permission denied: {ex.Message}");
+		}
+	}
+
+	private void ApplyBrowserPolicySetting(bool forceBrowserPolicy) {
+		if (services.BrowserPolicyOptions is not null) {
+			services.BrowserPolicyOptions.ForceBrowserPolicy = forceBrowserPolicy;
 		}
 	}
 

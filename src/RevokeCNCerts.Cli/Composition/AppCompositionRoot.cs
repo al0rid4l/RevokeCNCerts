@@ -1,4 +1,5 @@
 using RevokeCNCerts.Adapters;
+using RevokeCNCerts.Adapters.Browsers;
 using RevokeCNCerts.Core.Catalog;
 using RevokeCNCerts.Core.Models;
 using RevokeCNCerts.Core.Orchestration;
@@ -6,6 +7,7 @@ using RevokeCNCerts.Core.Storage;
 using RevokeCNCerts.Engines.Bundle;
 using RevokeCNCerts.Engines.Darwin;
 using RevokeCNCerts.Engines.Linux;
+using RevokeCNCerts.Engines.Nss;
 using RevokeCNCerts.Engines.Process;
 using RevokeCNCerts.Engines.Schedule;
 using RevokeCNCerts.Engines.Windows;
@@ -24,7 +26,8 @@ internal sealed record AppServices(
 	ScopedPaths UserPaths,
 	string BinarySiblingCatalogDir,
 	string PlatformKey,
-	IFileOwnershipRestorer? OwnershipRestorer = null);
+	IFileOwnershipRestorer? OwnershipRestorer = null,
+	BrowserPolicyRuntimeOptions? BrowserPolicyOptions = null);
 
 internal static class AppCompositionRoot {
 	public static AppServices CreateDefault() {
@@ -39,10 +42,22 @@ internal static class AppCompositionRoot {
 		WindowsStoreEngine? windowsEngine = OperatingSystem.IsWindows()
 			? new WindowsStoreEngine(new NativeWindowsCertificateStore(), DisallowedOnlyCodeSigningPolicyProvider.Instance)
 			: null;
+		IWindowsChromiumPolicyStore? windowsChromiumStore = OperatingSystem.IsWindows()
+			? new NativeWindowsChromiumPolicyStore()
+			: null;
 
 		var macOsEngine = new MacOsTrustEngine(processRunner);
 		var linuxPkiEngine = new LinuxPkiEngine(processRunner, ownershipRestorer);
-		var adapters = AdapterRegistry.CreateAll(windowsEngine, macOsEngine, linuxPkiEngine, ownershipRestorer);
+		var nssEngine = new NssEngine(DefaultNssProfileLockChecker.Instance, ownershipRestorer);
+		var browserPolicyOptions = new BrowserPolicyRuntimeOptions();
+		var adapters = AdapterRegistry.CreateAll(
+			windowsEngine,
+			windowsChromiumStore,
+			macOsEngine,
+			linuxPkiEngine,
+			nssEngine,
+			ownershipRestorer,
+			browserPolicyOptions);
 
 		var platformKey = PathLayout.GetCurrentPlatformKey();
 		var orchestrator = new RevocationOrchestrator(adapters, privilegeChecker, baselineBackup, platformKey);
@@ -63,6 +78,7 @@ internal static class AppCompositionRoot {
 			UserPaths: userPaths,
 			BinarySiblingCatalogDir: binarySiblingCatalog,
 			PlatformKey: platformKey,
-			OwnershipRestorer: ownershipRestorer);
+			OwnershipRestorer: ownershipRestorer,
+			BrowserPolicyOptions: browserPolicyOptions);
 	}
 }

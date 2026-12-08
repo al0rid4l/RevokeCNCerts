@@ -13,13 +13,18 @@ using RevokeCNCerts.Engines.Windows;
 
 namespace RevokeCNCerts.Adapters.Browsers;
 
+public sealed class BrowserPolicyRuntimeOptions {
+	public bool ForceBrowserPolicy;
+}
+
 public sealed class ChromiumAdapter(
 	WindowsStoreEngine? windowsStoreEngine,
 	IWindowsChromiumPolicyStore? windowsPolicyStore,
 	MacOsTrustEngine macOsTrustEngine,
 	string? platformOverride = null,
 	bool forceBrowserPolicy = false,
-	string rootPrefixOverride = "/") : ITargetAdapter {
+	string rootPrefixOverride = "/",
+	BrowserPolicyRuntimeOptions? runtimeOptions = null) : ITargetAdapter {
 	public const string AdapterId = "browser-chromium";
 	private const string ManagedPolicyFileName = "revokecncerts.json";
 	private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
@@ -55,8 +60,10 @@ public sealed class ChromiumAdapter(
 	public TargetScope SupportedScope => TargetScope.System;
 	public TrustStoreModel TrustStoreModel => TrustStoreModel.ExplicitDistrust;
 
+	private bool IsForceBrowserPolicy => runtimeOptions?.ForceBrowserPolicy ?? forceBrowserPolicy;
+
 	public TargetMode Mode =>
-		string.Equals(_platform, "linux", StringComparison.OrdinalIgnoreCase) || forceBrowserPolicy
+		string.Equals(_platform, "linux", StringComparison.OrdinalIgnoreCase) || IsForceBrowserPolicy
 			? TargetMode.Mutating
 			: TargetMode.VerifyOnly;
 
@@ -79,7 +86,7 @@ public sealed class ChromiumAdapter(
 		}
 
 		if (string.Equals(_platform, "windows", StringComparison.OrdinalIgnoreCase)) {
-			if (!forceBrowserPolicy) {
+			if (!IsForceBrowserPolicy) {
 				return [new TargetInstance(Id, "os-inherited-windows", "Chromium Browsers (OS-Inherited Chrome Root Store)", TargetScope.System)];
 			}
 
@@ -89,7 +96,7 @@ public sealed class ChromiumAdapter(
 		}
 
 		if (string.Equals(_platform, "macos", StringComparison.OrdinalIgnoreCase)) {
-			if (!forceBrowserPolicy) {
+			if (!IsForceBrowserPolicy) {
 				return [new TargetInstance(Id, "os-inherited-macos", "Chromium Browsers (OS-Inherited Chrome Root Store)", TargetScope.System)];
 			}
 
