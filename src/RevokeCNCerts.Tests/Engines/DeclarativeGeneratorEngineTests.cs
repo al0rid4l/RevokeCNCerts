@@ -27,6 +27,21 @@ public sealed class DeclarativeGeneratorEngineTests {
 	}
 
 	[Fact]
+	public void GenerateNixOsModuleHasNoUnescapedDoubleSingleQuotesInsideIndentedString() {
+		var root = EphemeralCertFactory.CreateRootCa("CN=Test CN Root, C=CN");
+		var entry = EphemeralCertFactory.CreateEntry("cn-root", "CN Root", "CFCA", root, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High);
+		var loaded = new LoadedCertEntry(entry, X509CertificateHelper.FromX509Certificate2(root.Certificate));
+
+		var nix = DeclarativeGeneratorEngine.GenerateNixOsModule([loaded], catalogSerial: 1);
+
+		var openIdx = nix.IndexOf("''\n", StringComparison.Ordinal);
+		var closeIdx = nix.IndexOf("  '';", StringComparison.Ordinal);
+		Assert.True(openIdx >= 0 && closeIdx > openIdx);
+		var body = nix[(openIdx + 3)..closeIdx];
+		Assert.DoesNotContain("''", body, StringComparison.Ordinal);
+	}
+
+	[Fact]
 	public void GenerateLinuxChromiumPolicyJsonEmitsBase64DerNotSpkiSha256() {
 		var root = EphemeralCertFactory.CreateRootCa("CN=Test CN Root, C=CN");
 		var cs = EphemeralCertFactory.CreateCodeSigningLeaf("CN=Win CS, C=CN");

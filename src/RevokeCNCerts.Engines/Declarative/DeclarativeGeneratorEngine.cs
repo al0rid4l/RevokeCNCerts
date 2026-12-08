@@ -38,7 +38,7 @@ public static class DeclarativeGeneratorEngine {
 
 		sb.Append("  ];\n");
 		sb.Append("  blockedListFile = pkgs.writeText \"revokecncerts-blocked-sha256.txt\" (lib.concatStringsSep \"\\n\" blockedRootSha256 + \"\\n\");\n");
-		sb.Append("  filteredCaBundle = pkgs.runCommand \"revokecncerts-ca-bundle.crt\" { nativeBuildInputs = [ pkgs.python3 pkgs.openssl ]; } ''\n");
+		sb.Append("  filteredCaBundle = pkgs.runCommand \"revokecncerts-ca-bundle.crt\" { nativeBuildInputs = [ pkgs.python3 ]; } ''\n");
 		sb.Append("    python3 - \"${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt\" \"${blockedListFile}\" \"$out\" <<'PY'\n");
 		sb.Append("import base64, hashlib, re, sys\n");
 		sb.Append("src, blk_path, dst = sys.argv[1], sys.argv[2], sys.argv[3]\n");
@@ -47,7 +47,7 @@ public static class DeclarativeGeneratorEngine {
 		sb.Append("blocks = re.findall(r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', text, re.S)\n");
 		sb.Append("out = []\n");
 		sb.Append("for b in blocks:\n");
-		sb.Append("    b64 = ''.join(l.strip() for l in b.splitlines() if not l.startswith('-----'))\n");
+		sb.Append("    b64 = \"\".join(l.strip() for l in b.splitlines() if not l.startswith('-----'))\n");
 		sb.Append("    sha = hashlib.sha256(base64.b64decode(b64)).hexdigest().lower()\n");
 		sb.Append("    if sha not in blocked:\n");
 		sb.Append("        out.append(b)\n");
