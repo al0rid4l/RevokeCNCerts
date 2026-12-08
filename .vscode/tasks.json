@@ -1,0 +1,17 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "build:TODO",
+			"command": "dotnet",
+			"type": "process",
+			"args": [
+				"build",
+				"${workspaceFolder}/src/TODO/TODO.csproj",
+				"-c",
+				"Debug",
+			],
+			"problemMatcher": "$msCompile"
+		},
+	]
+}

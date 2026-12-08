@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Benchmark/Benchmark.csproj" />
+    <Project Path="src/RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj" />
+    <Project Path="src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj" />
+    <Project Path="src/RevokeCNCerts.Core/RevokeCNCerts.Core.csproj" />
+    <Project Path="src/RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj" />
+    <Project Path="src/RevokeCNCerts.Tests/RevokeCNCerts.Tests.csproj" />
+  </Folder>
+</Solution>

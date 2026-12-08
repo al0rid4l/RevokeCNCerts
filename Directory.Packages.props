@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <!-- Enable central package management, https://learn.microsoft.com/en-us/nuget/consume-packages/Central-Package-Management -->
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+		<PackageVersion Include="ZString" Version="2.6.0" />
+		<PackageVersion Include="RestFetch.Core" Version="0.3.0" />
+		<PackageVersion Include="XenoAtom.CommandLine" Version="2.1.0" />
+		<PackageVersion Include="XenoAtom.Terminal.UI" Version="3.12.0" />
+		<PackageVersion Include="xunit.v3" Version="4.0.4" />
+		<PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+		<PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+		<PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+  </ItemGroup>
+</Project>
