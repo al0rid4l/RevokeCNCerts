@@ -1,0 +1,185 @@
+using RevokeCNCerts.Core.Catalog;
+using RevokeCNCerts.Core.Models;
+using RevokeCNCerts.Core.Orchestration;
+using RevokeCNCerts.Core.Storage;
+using RevokeCNCerts.Engines.Linux;
+
+namespace RevokeCNCerts.Adapters.Os;
+
+public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
+	public const string AdapterId = "os-linux";
+
+	public string Id => AdapterId;
+	public TargetCategory Category => TargetCategory.Os;
+	public string DisplayName => "Linux System CA Trust Store";
+	public IReadOnlyList<string> SupportedPlatforms => ["linux"];
+	public TargetScope SupportedScope => TargetScope.System;
+	public TargetMode Mode => TargetMode.Mutating;
+
+	public TrustStoreModel TrustStoreModel =>
+		engine.DetectDistroTrustKind() is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat
+			? TrustStoreModel.ExplicitDistrust
+			: TrustStoreModel.PositiveTrustOnly;
+
+	public IReadOnlyList<TargetInstance> Detect(TargetScope effectiveScope) {
+		if (effectiveScope == TargetScope.User || engine.IsNixOs()) {
+			return [];
+		}
+
+		var kind = engine.DetectDistroTrustKind();
+		return kind switch {
+			LinuxDistroTrustKind.P11KitArch =>
+				[new TargetInstance(Id, "p11-kit-arch", "Linux p11-kit Trust Store (Arch)", TargetScope.System, engine.GetP11KitBlacklistDirectory(kind))],
+			LinuxDistroTrustKind.P11KitRedHat =>
+				[new TargetInstance(Id, "p11-kit-redhat", "Linux p11-kit Trust Store (RHEL/Fedora)", TargetScope.System, engine.GetP11KitBlacklistDirectory(kind))],
+			LinuxDistroTrustKind.DebianCaCertificates =>
+				[new TargetInstance(Id, "debian-ca-certificates", "Linux ca-certificates (Debian/Ubuntu)", TargetScope.System, "/etc/ca-certificates.conf")],
+			_ => []
+		};
+	}
+
+	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) {
+		var kind = engine.DetectDistroTrustKind();
+		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, desired);
+
+		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat) {
+			var blocked = engine.ListP11KitBlockedSha256(kind);
+			return TrustStoreFilter.ComputeDelta(blocked, applicable, unsupported, owned, instance);
+		}
+
+		if (kind == LinuxDistroTrustKind.DebianCaCertificates) {
+			var activeTrusted = engine.ListDebianActiveTrustedRootSha256();
+			var effectivelyBlocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach (var item in applicable) {
+				if (!activeTrusted.Contains(item.Metadata.Sha256)) {
+					effectivelyBlocked.Add(item.Metadata.Sha256);
+				}
+			}
+
+			return TrustStoreFilter.ComputeDelta(
+				effectivelyBlocked,
+				applicable,
+				unsupported,
+				owned,
+				instance,
+				notes: unsupported.Count > 0
+					? "Debian ca-certificates is PositiveTrustOnly; intermediate and cross-signed entries cannot be distrusted at the OS layer."
+					: null);
+		}
+
+		return new TargetPlan(instance, [], [], [], [.. desired.Select(static d => d.Metadata.Sha256)], "Unsupported Linux trust layout.");
+	}
+
+	public ApplyResult Apply(
+		TargetPlan plan,
+		IReadOnlyDictionary<string, LoadedCertEntry> entriesBySha256,
+		BaselineBackupManager baselineBackup,
+		string baselineDir,
+		AdapterLedgerEntry owned) {
+		var kind = engine.DetectDistroTrustKind();
+		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat) {
+			var added = new List<string>(plan.ToAddSha256.Count);
+			foreach (var sha in plan.ToAddSha256) {
+				if (entriesBySha256.TryGetValue(sha, out var entry)) {
+					engine.WriteP11KitDistrust(entry, kind);
+					added.Add(sha);
+				}
+			}
+
+			var removed = new List<string>(plan.ToRemoveSha256.Count);
+			foreach (var sha in plan.ToRemoveSha256) {
+				if (engine.RemoveP11KitDistrust(kind, sha)) {
+					removed.Add(sha);
+				}
+			}
+
+			if (added.Count > 0 || removed.Count > 0) {
+				engine.RefreshTrustStore(kind);
+			}
+
+			return new ApplyResult(plan.Instance, true, added, removed, []);
+		}
+
+		if (kind == LinuxDistroTrustKind.DebianCaCertificates) {
+			var added = engine.ApplyDebianExclusions(plan.ToAddSha256, plan.ToRemoveSha256, baselineBackup, baselineDir);
+			return new ApplyResult(plan.Instance, true, added, plan.ToRemoveSha256, []);
+		}
+
+		return new ApplyResult(plan.Instance, false, [], [], [], ErrorMessage: "Unsupported Linux CA trust layout.");
+	}
+
+	public VerifyResult Verify(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired) {
+		var kind = engine.DetectDistroTrustKind();
+		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, desired);
+		var unsupportedShas = unsupported.Select(static x => x.Metadata.Sha256).ToList();
+
+		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat) {
+			var blocked = engine.ListP11KitBlockedSha256(kind);
+			var covered = new List<string>();
+			var missing = new List<string>();
+			foreach (var item in applicable) {
+				if (blocked.Contains(item.Metadata.Sha256)) {
+					covered.Add(item.Metadata.Sha256);
+				}
+				else {
+					missing.Add(item.Metadata.Sha256);
+				}
+			}
+
+			var status = missing.Count > 0 ? VerifyStatus.Drifted : VerifyStatus.Protected;
+			return new VerifyResult(instance, status, covered, missing, unsupportedShas);
+		}
+
+		if (kind == LinuxDistroTrustKind.DebianCaCertificates) {
+			var activeTrusted = engine.ListDebianActiveTrustedRootSha256();
+			var covered = new List<string>();
+			var missing = new List<string>();
+			foreach (var item in applicable) {
+				if (activeTrusted.Contains(item.Metadata.Sha256)) {
+					missing.Add(item.Metadata.Sha256);
+				}
+				else {
+					covered.Add(item.Metadata.Sha256);
+				}
+			}
+
+			var status = missing.Count > 0
+				? VerifyStatus.Drifted
+				: (unsupportedShas.Count > 0 ? VerifyStatus.PartiallyProtected : VerifyStatus.Protected);
+			var reason = status == VerifyStatus.PartiallyProtected
+				? "All matching root CAs removed via ca-certificates.conf; intermediate/cross-signed entries require ExplicitDistrust stores (e.g. browser/p11-kit)."
+				: null;
+			return new VerifyResult(instance, status, covered, missing, unsupportedShas, reason);
+		}
+
+		return new VerifyResult(instance, VerifyStatus.Unsupported, [], [], unsupportedShas, "Unrecognized Linux CA trust layout.");
+	}
+
+	public void Restore(
+		TargetInstance instance,
+		AdapterLedgerEntry owned,
+		BaselineBackupManager baselineBackup,
+		string baselineDir,
+		bool rawBaseline,
+		bool force) {
+		var kind = engine.DetectDistroTrustKind();
+		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat) {
+			var anyRemoved = false;
+			foreach (var sha in owned.OwnedSha256) {
+				if (engine.RemoveP11KitDistrust(kind, sha)) {
+					anyRemoved = true;
+				}
+			}
+
+			if (anyRemoved) {
+				engine.RefreshTrustStore(kind);
+			}
+
+			return;
+		}
+
+		if (kind == LinuxDistroTrustKind.DebianCaCertificates) {
+			engine.RestoreDebianExclusions(owned.OwnedSha256, baselineBackup, baselineDir, rawBaseline, force);
+		}
+	}
+}
