@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 using RevokeCNCerts.Core.Storage;
 
 namespace RevokeCNCerts.Adapters.Browsers;
@@ -36,7 +38,9 @@ public static class FirefoxProfileLocator {
 			Path.Combine(home, ".librewolf"),
 			Path.Combine(home, ".zen"),
 			Path.Combine(home, "snap", "firefox", "common", ".mozilla", "firefox"),
-			Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox")
+			Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"),
+			Path.Combine(home, ".var", "app", "io.gitlab.librewolf-community", ".librewolf"),
+			Path.Combine(home, ".var", "app", "app.zen_browser.zen", ".zen")
 		];
 	}
 
@@ -119,8 +123,8 @@ public static class FirefoxProfileLocator {
 		string? name,
 		string? path,
 		bool isRelative,
-		out DiscoveredNssProfile profile) {
-		profile = default!;
+		[MaybeNullWhen(false)] out DiscoveredNssProfile profile) {
+		profile = null;
 		if (string.IsNullOrWhiteSpace(path)) {
 			return false;
 		}

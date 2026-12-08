@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 
 namespace RevokeCNCerts.Engines.Nss;
@@ -62,7 +63,7 @@ public sealed class DefaultNssProfileLockChecker : INssProfileLockChecker {
 			}
 
 			if (OperatingSystem.IsLinux()) {
-				return Directory.Exists("/proc/" + pid.ToString(CultureInfo.InvariantCulture));
+				return IsLinuxUserSpaceProcessAlive(pid);
 			}
 
 			try {
@@ -72,9 +73,35 @@ public sealed class DefaultNssProfileLockChecker : INssProfileLockChecker {
 			catch (ArgumentException) {
 				return false;
 			}
+			catch (InvalidOperationException) {
+				return false;
+			}
+			catch (Win32Exception) {
+				// Process exists (possibly owned by another UID); err on the safe side and treat as locked.
+				return true;
+			}
 		}
 		catch (IOException) {
 			return false;
+		}
+	}
+
+	private static bool IsLinuxUserSpaceProcessAlive(int pid) {
+		var procDir = "/proc/" + pid.ToString(CultureInfo.InvariantCulture);
+		if (!Directory.Exists(procDir)) {
+			return false;
+		}
+
+		// Kernel threads (e.g., PID 2 kthreadd colliding with Flatpak/Snap namespaced PID 2) have empty /proc/<pid>/cmdline.
+		try {
+			var cmdline = File.ReadAllBytes(Path.Combine(procDir, "cmdline"));
+			return cmdline.Length > 0;
+		}
+		catch (IOException) {
+			return false;
+		}
+		catch (UnauthorizedAccessException) {
+			return true;
 		}
 	}
 }

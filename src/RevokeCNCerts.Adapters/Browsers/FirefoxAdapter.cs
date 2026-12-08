@@ -74,6 +74,10 @@ public sealed class FirefoxAdapter(
 			return new ApplyResult(plan.Instance, true, [], [], [], Notes: "Skipped: PrimaryPasswordLocked");
 		}
 
+		if (state.KeyStatus != NssKeyStatus.Unlocked) {
+			return new ApplyResult(plan.Instance, false, [], [], [], ErrorMessage: state.Reason ?? "NSS profile is missing or corrupt.");
+		}
+
 		var toAdd = new List<LoadedCertEntry>(plan.ToAddSha256.Count);
 		foreach (var sha in plan.ToAddSha256) {
 			if (entriesBySha256.TryGetValue(sha, out var entry) && entry.Metadata.Category != CertCategory.CodeSigning) {
@@ -81,8 +85,8 @@ public sealed class FirefoxAdapter(
 			}
 		}
 
-		var added = nssEngine.ApplyDistrust(profileDir, toAdd, plan.ToRemoveSha256, baselineBackup, baselineDir, Id, isUserScope: true);
-		return new ApplyResult(plan.Instance, true, added, plan.ToRemoveSha256, []);
+		var outcome = nssEngine.ApplyDistrust(profileDir, toAdd, plan.ToRemoveSha256, baselineBackup, baselineDir, Id, isUserScope: true, owned.ArchivedCerts);
+		return new ApplyResult(plan.Instance, true, outcome.AddedSha256, plan.ToRemoveSha256, outcome.ArchivedCerts);
 	}
 
 	public VerifyResult Verify(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired) {

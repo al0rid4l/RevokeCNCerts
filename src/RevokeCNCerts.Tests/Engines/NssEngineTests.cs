@@ -41,9 +41,10 @@ public sealed class NssEngineTests : IDisposable {
 		_ = engine.ApplyDistrust(profileDir, [preEntry], [], backup, baselineDir, "pre", isUserScope: true);
 
 		// Now apply RevokeCNCerts entry.
-		var added = engine.ApplyDistrust(profileDir, [targetEntry], [], backup, baselineDir, "browser-firefox", isUserScope: true);
-		Assert.Single(added);
-		Assert.Equal(targetCert.Sha256, added[0]);
+		var outcome = engine.ApplyDistrust(profileDir, [targetEntry], [], backup, baselineDir, "browser-firefox", isUserScope: true);
+		Assert.Single(outcome.AddedSha256);
+		Assert.Equal(targetCert.Sha256, outcome.AddedSha256[0]);
+		Assert.Empty(outcome.ArchivedCerts);
 
 		// Verify read-back recognizes both distrusted certs AND validates PBMAC1 signatures in key4.db!
 		var state = NssEngine.ReadDistrustedCerts(profileDir);
@@ -104,6 +105,93 @@ public sealed class NssEngineTests : IDisposable {
 		Assert.Contains("locked", ex.Message, StringComparison.OrdinalIgnoreCase);
 
 		Assert.Empty(NssEngine.ReadDistrustedCerts(profileDir).DistrustedSha256);
+
+		// No-op apply with zero delta succeeds even while browser is open.
+		var noop = engine.ApplyDistrust(profileDir, [], [], backup, Path.Combine(_tempRoot, "base3"), "browser-firefox", isUserScope: true);
+		Assert.Empty(noop.AddedSha256);
+	}
+
+	[Fact]
+	public void PreExistingUserCertificateAndTrustArePreservedAcrossApplyAndRestore() {
+		var profileDir = CreateSyntheticProfile("preexisting-cert", primaryPassword: "");
+		var cert = EphemeralCertFactory.CreateRootCa("CN=Enterprise Local CA, C=CN");
+		var loaded = new LoadedCertEntry(
+			EphemeralCertFactory.CreateEntry("ent-ca", "Enterprise Local CA", "Corp", cert, CertRegion.Cn, CertCategory.LocalCa, CertSeverity.Medium),
+			X509CertificateHelper.FromX509Certificate2(cert.Certificate));
+
+		// Pre-populate cert9.db with CKO_CERTIFICATE + trusted CKO_NSS_TRUST (C,, = 0xCE534358).
+		var trustedCaBytes = new byte[] { 0xCE, 0x53, 0x43, 0x58 };
+		var unknownBytes = new byte[] { 0xCE, 0x53, 0x43, 0x5B };
+		var serialAsn1 = NssEngine.ExtractRawAsn1Serial(cert.RawDer, cert.Certificate.SerialNumberBytes.Span);
+		using (var conn = new SqliteConnection($"Data Source={Path.Combine(profileDir, "cert9.db")};Pooling=False")) {
+			conn.Open();
+			using var cmd = conn.CreateCommand();
+			cmd.CommandText = """
+				INSERT INTO nssPublic (id, a0, a11, a81, a82) VALUES (2147483647, $ckoCert, $der, $issuer, $serial);
+				INSERT INTO nssPublic (id, a0, a81, a82, ace536358, ace536359, ace53635a, ace53635b, ace536360)
+				VALUES (10, $ckoTrust, $issuer, $serial, $trusted, $unknown, $unknown, $unknown, $stepUp);
+				""";
+			cmd.Parameters.AddWithValue("$ckoCert", new byte[] { 0, 0, 0, 1 });
+			cmd.Parameters.AddWithValue("$ckoTrust", new byte[] { 0xCE, 0x53, 0x43, 0x53 });
+			cmd.Parameters.AddWithValue("$der", cert.RawDer);
+			cmd.Parameters.AddWithValue("$issuer", cert.Certificate.IssuerName.RawData);
+			cmd.Parameters.AddWithValue("$serial", serialAsn1);
+			cmd.Parameters.AddWithValue("$trusted", trustedCaBytes);
+			cmd.Parameters.AddWithValue("$unknown", unknownBytes);
+			cmd.Parameters.AddWithValue("$stepUp", new byte[] { 0 });
+			cmd.ExecuteNonQuery();
+		}
+
+		var engine = new NssEngine(new FakeLockChecker(false), NoOpFileOwnershipRestorer.Instance);
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+		var baselineDir = Path.Combine(_tempRoot, "base-preexist");
+
+		var outcome = engine.ApplyDistrust(profileDir, [loaded], [], backup, baselineDir, "browser-firefox", isUserScope: true);
+		Assert.Single(outcome.AddedSha256);
+		Assert.Single(outcome.ArchivedCerts);
+		Assert.Contains(cert.Sha256, NssEngine.ReadDistrustedCerts(profileDir).DistrustedSha256);
+
+		// Logical restore must preserve CKO_CERTIFICATE and restore original trustedCaBytes (C,,) on CKO_NSS_TRUST!
+		var owned = new AdapterLedgerEntry("browser-firefox", profileDir, outcome.AddedSha256, outcome.ArchivedCerts, TargetScope.User);
+		engine.Restore(profileDir, owned, backup, baselineDir, rawBaseline: false, force: false, isUserScope: true);
+
+		Assert.DoesNotContain(cert.Sha256, NssEngine.ReadDistrustedCerts(profileDir).DistrustedSha256);
+		using (var conn = new SqliteConnection($"Data Source={Path.Combine(profileDir, "cert9.db")};Mode=ReadOnly;Pooling=False")) {
+			conn.Open();
+			using var certCmd = conn.CreateCommand();
+			certCmd.CommandText = "SELECT COUNT(*) FROM nssPublic WHERE id = 2147483647;";
+			Assert.Equal(1L, Convert.ToInt64(certCmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture));
+
+			using var trustCmd = conn.CreateCommand();
+			trustCmd.CommandText = "SELECT ace536358 FROM nssPublic WHERE id = 10;";
+			var restoredTrust = (byte[]?)trustCmd.ExecuteScalar();
+			Assert.Equal(trustedCaBytes, restoredTrust);
+		}
+	}
+
+	[Fact]
+	public void RawBaselineRestoreRemovesStaleWalAndShmSidecarFiles() {
+		var profileDir = CreateSyntheticProfile("wal-cleanup", primaryPassword: "");
+		var cert = EphemeralCertFactory.CreateRootCa("CN=WAL Test CA, C=CN");
+		var loaded = new LoadedCertEntry(
+			EphemeralCertFactory.CreateEntry("wal-ca", "WAL Test CA", "Test", cert, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High),
+			X509CertificateHelper.FromX509Certificate2(cert.Certificate));
+
+		var engine = new NssEngine(new FakeLockChecker(false), NoOpFileOwnershipRestorer.Instance);
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+		var baselineDir = Path.Combine(_tempRoot, "base-wal");
+
+		var outcome = engine.ApplyDistrust(profileDir, [loaded], [], backup, baselineDir, "browser-firefox", isUserScope: true);
+		var walPath = Path.Combine(profileDir, "cert9.db-wal");
+		var shmPath = Path.Combine(profileDir, "cert9.db-shm");
+		File.WriteAllBytes(walPath, [1, 2, 3]);
+		File.WriteAllBytes(shmPath, [4, 5, 6]);
+
+		var owned = new AdapterLedgerEntry("browser-firefox", profileDir, outcome.AddedSha256, outcome.ArchivedCerts, TargetScope.User);
+		engine.Restore(profileDir, owned, backup, baselineDir, rawBaseline: true, force: true, isUserScope: true);
+
+		Assert.False(File.Exists(walPath));
+		Assert.False(File.Exists(shmPath));
 	}
 
 	private string CreateSyntheticProfile(string name, string primaryPassword) {
