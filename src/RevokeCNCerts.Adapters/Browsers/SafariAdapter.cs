@@ -18,7 +18,9 @@ public sealed class SafariAdapter(MacOsTrustEngine macOsTrustEngine) : ITargetAd
 	public TrustStoreModel TrustStoreModel => TrustStoreModel.ExplicitDistrust;
 
 	public IReadOnlyList<TargetInstance> Detect(TargetScope effectiveScope) =>
-		[new TargetInstance(Id, "safari-system", DisplayName, TargetScope.System)];
+		effectiveScope == TargetScope.User
+			? []
+			: [new TargetInstance(Id, "safari-system", DisplayName, TargetScope.System)];
 
 	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) {
 		var tlsDesired = desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).ToList();

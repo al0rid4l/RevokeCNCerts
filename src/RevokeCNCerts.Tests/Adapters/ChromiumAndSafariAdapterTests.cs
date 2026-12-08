@@ -73,9 +73,17 @@ public sealed class ChromiumAndSafariAdapterTests : IDisposable {
 			forceBrowserPolicy: true);
 
 		Assert.Equal(TargetMode.Mutating, adapter.Mode);
-		var inst = Assert.Single(adapter.Detect(TargetScope.System));
-		var owned = AdapterLedgerEntry.Empty(adapter.Id, inst.InstanceId, TargetScope.System);
-		var plan = adapter.Plan(inst, [loaded], owned);
+		var instances = adapter.Detect(TargetScope.System);
+		Assert.Equal(4, instances.Count);
+		var chromeInst = instances.Single(static i => i.InstanceId == "chrome");
+		var edgeInst = instances.Single(static i => i.InstanceId == "edge");
+
+		// Pre-existing IT/enterprise CADistrustedCertificates entry must be preserved across Apply & Restore!
+		var corpCert = EphemeralCertFactory.CreateRootCa("CN=Corp PreExisting Distrust, C=US");
+		policyStore.WriteDistrustedBase64Der(chromeInst.Location!, [corpCert.Base64Der]);
+
+		var owned = AdapterLedgerEntry.Empty(adapter.Id, chromeInst.InstanceId, TargetScope.System);
+		var plan = adapter.Plan(chromeInst, [loaded], owned);
 		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
 
 		var apply = adapter.Apply(
@@ -86,11 +94,104 @@ public sealed class ChromiumAndSafariAdapterTests : IDisposable {
 			owned);
 
 		Assert.True(apply.Succeeded);
-		Assert.NotEmpty(policyStore.WrittenKeys);
-		Assert.Equal(VerifyStatus.Protected, adapter.Verify(inst, [loaded]).Status);
+		Assert.Equal(VerifyStatus.Protected, adapter.Verify(chromeInst, [loaded]).Status);
+		// Edge was not applied yet -> honestly reports Drifted (never masked by Chrome!)
+		Assert.Equal(VerifyStatus.Drifted, adapter.Verify(edgeInst, [loaded]).Status);
 
-		adapter.Restore(inst, new AdapterLedgerEntry(adapter.Id, inst.InstanceId, apply.AddedSha256, [], TargetScope.System), backup, Path.Combine(_tempRoot, "base"), false, false);
-		Assert.Equal(VerifyStatus.Drifted, adapter.Verify(inst, [loaded]).Status);
+		// Pre-existing enterprise entry is still present alongside our entry.
+		var writtenChrome = policyStore.ReadDistrustedBase64Der(chromeInst.Location!);
+		Assert.Contains(corpCert.Base64Der, writtenChrome);
+		Assert.Contains(root.Base64Der, writtenChrome);
+
+		// Restore removes ONLY our owned entry and preserves pre-existing enterprise entry!
+		adapter.Restore(chromeInst, new AdapterLedgerEntry(adapter.Id, chromeInst.InstanceId, apply.AddedSha256, [], TargetScope.System), backup, Path.Combine(_tempRoot, "base"), false, false);
+		Assert.Equal(VerifyStatus.Drifted, adapter.Verify(chromeInst, [loaded]).Status);
+		var afterRestore = policyStore.ReadDistrustedBase64Der(chromeInst.Location!);
+		Assert.Equal([corpCert.Base64Der], afterRestore);
+
+		// Empty owned ledger Restore is a no-op (never wipes pre-existing enterprise policy).
+		adapter.Restore(chromeInst, AdapterLedgerEntry.Empty(adapter.Id, chromeInst.InstanceId, TargetScope.System), backup, Path.Combine(_tempRoot, "base"), false, false);
+		Assert.Equal([corpCert.Base64Der], policyStore.ReadDistrustedBase64Der(chromeInst.Location!));
+	}
+
+	[Fact]
+	public void ForcedMacOsChromiumMergesVerifiesAndRestoresPlistsNonDestructively() {
+		var rootFs = Path.Combine(_tempRoot, "macos-chr");
+		var prefsDir = Path.Combine(rootFs, "Library", "Managed Preferences");
+		Directory.CreateDirectory(prefsDir);
+
+		var corpCert = EphemeralCertFactory.CreateRootCa("CN=MDM PreExisting Distrust, C=US");
+		var root = EphemeralCertFactory.CreateRootCa("CN=CN Root, C=CN");
+		var loaded = new LoadedCertEntry(
+			EphemeralCertFactory.CreateEntry("cn-root", "CN Root", "CFCA", root, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High),
+			X509CertificateHelper.FromX509Certificate2(root.Certificate));
+
+		var chromePlist = Path.Combine(prefsDir, "com.google.Chrome.plist");
+		File.WriteAllText(
+			chromePlist,
+			$"<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>HomepageLocation</key><string>https://corp.example</string><key>CADistrustedCertificates</key><array><string>{corpCert.Base64Der}</string></array></dict></plist>\n",
+			new UTF8Encoding(false));
+
+		var adapter = new ChromiumAdapter(
+			null,
+			null,
+			new MacOsTrustEngine(new FakeProcessRunner()),
+			platformOverride: "macos",
+			forceBrowserPolicy: true,
+			rootPrefixOverride: rootFs);
+
+		var instances = adapter.Detect(TargetScope.System);
+		Assert.Equal(4, instances.Count);
+		var chromeInst = instances.Single(static i => i.InstanceId == "chrome");
+		var edgeInst = instances.Single(static i => i.InstanceId == "edge");
+
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+		var baselineDir = Path.Combine(_tempRoot, "base-mac");
+		var bySha = new Dictionary<string, LoadedCertEntry>(StringComparer.OrdinalIgnoreCase) { [root.Sha256] = loaded };
+
+		// Chrome (pre-existing plist with MDM entry)
+		var chromeOwned = AdapterLedgerEntry.Empty(adapter.Id, chromeInst.InstanceId, TargetScope.System);
+		var chromePlan = adapter.Plan(chromeInst, [loaded], chromeOwned);
+		var chromeApply = adapter.Apply(chromePlan, bySha, backup, baselineDir, chromeOwned);
+		Assert.True(chromeApply.Succeeded);
+		Assert.Equal(VerifyStatus.Protected, adapter.Verify(chromeInst, [loaded]).Status);
+		// Second plan is now a no-op (reads back macOS plist accurately!)
+		Assert.Empty(adapter.Plan(chromeInst, [loaded], new AdapterLedgerEntry(adapter.Id, chromeInst.InstanceId, chromeApply.AddedSha256, [], TargetScope.System)).ToAddSha256);
+
+		// Edge (brand-new plist created by RevokeCNCerts)
+		var edgeOwned = AdapterLedgerEntry.Empty(adapter.Id, edgeInst.InstanceId, TargetScope.System);
+		var edgeApply = adapter.Apply(adapter.Plan(edgeInst, [loaded], edgeOwned), bySha, backup, baselineDir, edgeOwned);
+		Assert.True(edgeApply.Succeeded);
+		Assert.Equal(VerifyStatus.Protected, adapter.Verify(edgeInst, [loaded]).Status);
+
+		// Restore Chrome: keeps HomepageLocation AND corpCert, removes only root!
+		adapter.Restore(chromeInst, new AdapterLedgerEntry(adapter.Id, chromeInst.InstanceId, chromeApply.AddedSha256, [], TargetScope.System), backup, baselineDir, false, false);
+		Assert.Equal(VerifyStatus.Drifted, adapter.Verify(chromeInst, [loaded]).Status);
+		var remainingChromeXml = File.ReadAllText(chromePlist, Encoding.UTF8);
+		Assert.Contains("https://corp.example", remainingChromeXml, StringComparison.Ordinal);
+		Assert.Contains(corpCert.Base64Der, remainingChromeXml, StringComparison.Ordinal);
+		Assert.DoesNotContain(root.Base64Der, remainingChromeXml, StringComparison.Ordinal);
+
+		// Restore Edge: removes newly created empty plist file completely!
+		adapter.Restore(edgeInst, new AdapterLedgerEntry(adapter.Id, edgeInst.InstanceId, edgeApply.AddedSha256, [], TargetScope.System), backup, baselineDir, false, false);
+		Assert.False(File.Exists(edgeInst.Location!));
+	}
+
+	[Fact]
+	public void LinuxChromiumDetectsInstalledBrowserWithoutPreExistingPoliciesDirectory() {
+		var rootFs = Path.Combine(_tempRoot, "linux-install-marker");
+		Directory.CreateDirectory(Path.Combine(rootFs, "opt", "google", "chrome"));
+
+		var adapter = new ChromiumAdapter(
+			null,
+			null,
+			new MacOsTrustEngine(new FakeProcessRunner()),
+			platformOverride: "linux",
+			rootPrefixOverride: rootFs);
+
+		var inst = Assert.Single(adapter.Detect(TargetScope.System));
+		Assert.Equal("chrome", inst.InstanceId);
+		Assert.Empty(adapter.Detect(TargetScope.User));
 	}
 
 	[Fact]

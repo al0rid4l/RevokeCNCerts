@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -9,7 +10,82 @@ namespace RevokeCNCerts.Engines.Darwin;
 
 public sealed class MacOsTrustEngine(IProcessRunner process) {
 	private const string SecurityExe = "/usr/bin/security";
+	private const string PlutilExe = "/usr/bin/plutil";
 	private const string SystemKeychain = "/Library/Keychains/System.keychain";
+
+	public string? ReadPlistAsXml(string plistPath) {
+		if (!File.Exists(plistPath)) {
+			return null;
+		}
+
+		var bytes = File.ReadAllBytes(plistPath);
+		if (bytes.Length >= 6 && bytes.AsSpan(0, 6).SequenceEqual("bplist"u8)) {
+			var res = process.Run(PlutilExe, ["-convert", "xml1", "-o", "-", plistPath]);
+			if (res.ExitCode != 0) {
+				throw new AdapterOperationException(
+					$"macOS plutil failed converting binary plist '{plistPath}' (exit {res.ExitCode}): {res.StdErr.Trim()}");
+			}
+
+			return res.StdOut;
+		}
+
+		var span = bytes.AsSpan();
+		if (span.Length >= 3 && span[0] == 0xEF && span[1] == 0xBB && span[2] == 0xBF) {
+			span = span[3..];
+		}
+
+		return Encoding.UTF8.GetString(span);
+	}
+
+	public static IReadOnlyList<string> ReadManagedPlistStringArray(string? plistXml, string keyName) {
+		if (string.IsNullOrWhiteSpace(plistXml)) {
+			return [];
+		}
+
+		var doc = LoadPlistXml(plistXml);
+		var rootDict = doc.Root?.Element("dict");
+		if (rootDict is null) {
+			return [];
+		}
+
+		var arrayEl = FindDictValue(rootDict, keyName);
+		if (arrayEl is null || !string.Equals(arrayEl.Name.LocalName, "array", StringComparison.Ordinal)) {
+			return [];
+		}
+
+		var values = new List<string>();
+		foreach (var item in arrayEl.Elements("string")) {
+			if (!string.IsNullOrWhiteSpace(item.Value)) {
+				values.Add(item.Value.Trim());
+			}
+		}
+
+		return values;
+	}
+
+	public static string? RemoveManagedPlistKeyOrUpdate(
+		string existingPlistXml,
+		string keyName,
+		IReadOnlyList<string> remainingValues) {
+		if (remainingValues.Count > 0) {
+			return MergeManagedPlist(existingPlistXml, keyName, remainingValues);
+		}
+
+		var doc = LoadPlistXml(existingPlistXml);
+		var rootDict = doc.Root?.Element("dict");
+		if (rootDict is null) {
+			return null;
+		}
+
+		var existingKey = FindDictKeyElement(rootDict, keyName);
+		if (existingKey is not null) {
+			var nextValue = existingKey.ElementsAfterSelf().FirstOrDefault();
+			nextValue?.Remove();
+			existingKey.Remove();
+		}
+
+		return !rootDict.Elements().Any() ? null : doc.ToString(SaveOptions.None) + "\n";
+	}
 
 	public IReadOnlySet<string> ListDeniedCertHashes() {
 		var tmpPlist = Path.Combine(Path.GetTempPath(), "revokecncerts_trust_" + Guid.NewGuid().ToString("N") + ".plist");
@@ -162,13 +238,18 @@ public sealed class MacOsTrustEngine(IProcessRunner process) {
 	}
 
 	private static XDocument LoadPlistXml(string xml) {
-		var settings = new XmlReaderSettings {
-			DtdProcessing = DtdProcessing.Ignore,
-			XmlResolver = null
-		};
-		using var sr = new StringReader(xml);
-		using var reader = XmlReader.Create(sr, settings);
-		return XDocument.Load(reader);
+		try {
+			var settings = new XmlReaderSettings {
+				DtdProcessing = DtdProcessing.Ignore,
+				XmlResolver = null
+			};
+			using var sr = new StringReader(xml);
+			using var reader = XmlReader.Create(sr, settings);
+			return XDocument.Load(reader);
+		}
+		catch (XmlException ex) {
+			throw new AdapterOperationException($"Invalid macOS plist XML: {ex.Message}");
+		}
 	}
 
 	private static XElement? FindDictKeyElement(XElement dict, string keyName) {
