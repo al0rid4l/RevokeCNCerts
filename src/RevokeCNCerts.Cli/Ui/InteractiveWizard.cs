@@ -19,6 +19,31 @@ internal sealed class WizardSelectionModel {
 	public CodeSigningMode CodeSigning { get; set; } = CodeSigningMode.Intrusive;
 	public bool IncludeExpired { get; set; }
 
+	public static WizardSelectionModel ForPreset(string preset) =>
+		preset.ToLowerInvariant() switch {
+			"strict" => new WizardSelectionModel {
+				Preset = "strict",
+				IncludeHkMo = true,
+				IncludeLocalCa = true,
+				CodeSigning = CodeSigningMode.All,
+				IncludeExpired = false
+			},
+			"ca-only" => new WizardSelectionModel {
+				Preset = "ca-only",
+				IncludeHkMo = false,
+				IncludeLocalCa = false,
+				CodeSigning = CodeSigningMode.None,
+				IncludeExpired = false
+			},
+			_ => new WizardSelectionModel {
+				Preset = "balanced",
+				IncludeHkMo = false,
+				IncludeLocalCa = false,
+				CodeSigning = CodeSigningMode.Intrusive,
+				IncludeExpired = false
+			}
+		};
+
 	public DesiredPolicy ToDesiredPolicy() =>
 		new(
 			Preset: Preset,
@@ -33,7 +58,8 @@ internal sealed record WizardContext(
 	string PlatformKey,
 	bool IsElevated,
 	TargetScope EffectiveScope,
-	bool IsNixOs);
+	bool IsNixOs,
+	string? CatalogPath = null);
 
 internal sealed record WizardPromptResult(
 	bool Confirmed,
@@ -56,7 +82,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 		var isNixOs = string.Equals(runner.Services.PlatformKey, "linux", StringComparison.OrdinalIgnoreCase)
 			&& File.Exists("/etc/NIXOS");
 
-		var context = new WizardContext(runner.Services.PlatformKey, isElevated, effectiveScope, isNixOs);
+		var context = new WizardContext(runner.Services.PlatformKey, isElevated, effectiveScope, isNixOs, options.CatalogPath);
 		var promptResult = promptHandler(context);
 		if (!promptResult.Confirmed) {
 			return ExitCodes.Ok;
@@ -98,6 +124,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 
 		var done = false;
 		var confirmed = false;
+		var lastPresetIdx = presetSelect.SelectedIndex;
 
 		var previewBtn = new Button(new TextBlock("Preview Plan"));
 		previewBtn.ClickRouted += (_, _) => {
@@ -111,7 +138,8 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 				IncludeLocalCa = sel.IncludeLocalCa,
 				CodeSigning = sel.CodeSigning,
 				IncludeExpired = sel.IncludeExpired,
-				Scope = context.EffectiveScope
+				Scope = context.EffectiveScope,
+				CatalogPath = context.CatalogPath
 			});
 			var output = sw.ToString();
 			var error = err.ToString();
@@ -153,7 +181,21 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 			new Group(new TextBlock("Dry-Run Preview"), planPreview),
 			new HStack(previewBtn, applyBtn, cancelBtn));
 
-		Terminal.Run(root, () => done ? TerminalLoopResult.Stop : TerminalLoopResult.Continue);
+		Terminal.Run(root, () => {
+			if (presetSelect.SelectedIndex != lastPresetIdx) {
+				lastPresetIdx = presetSelect.SelectedIndex;
+				var defaults = WizardSelectionModel.ForPreset(PresetChoices[Math.Clamp(lastPresetIdx, 0, PresetChoices.Length - 1)]);
+				hkMoCheck.IsChecked = defaults.IncludeHkMo;
+				localCaCheck.IsChecked = defaults.IncludeLocalCa;
+				codeSigningSelect.SelectedIndex = defaults.CodeSigning switch {
+					CodeSigningMode.None => 0,
+					CodeSigningMode.All => 2,
+					_ => 1
+				};
+			}
+
+			return done ? TerminalLoopResult.Stop : TerminalLoopResult.Continue;
+		});
 
 		var finalSelection = ReadSelection(presetSelect, hkMoCheck, localCaCheck, expiredCheck, codeSigningSelect);
 		return new WizardPromptResult(confirmed, scheduleCheck.IsChecked, finalSelection);

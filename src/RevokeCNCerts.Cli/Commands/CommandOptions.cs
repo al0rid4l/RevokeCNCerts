@@ -25,6 +25,7 @@ internal sealed record SyncCommandOptions {
 	public bool WithDbUpdate { get; init; }
 	public TargetScope? Scope { get; init; }
 	public string? CatalogPath { get; init; }
+	public string? Proxy { get; init; }
 }
 
 internal sealed record VerifyCommandOptions {
@@ -42,6 +43,7 @@ internal sealed record RestoreCommandOptions {
 internal sealed record DbUpdateCommandOptions {
 	public bool AllowDowngrade { get; init; }
 	public TargetScope? Scope { get; init; }
+	public string? Proxy { get; init; }
 }
 
 internal sealed record DbListCommandOptions {

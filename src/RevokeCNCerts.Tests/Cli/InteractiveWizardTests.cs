@@ -101,7 +101,7 @@ public sealed class InteractiveWizardTests : IDisposable {
 			new CaBundleEngine(ownership),
 			schedule,
 			priv,
-			static _ => throw new InvalidOperationException(),
+			static (_, _) => throw new InvalidOperationException(),
 			sysPaths,
 			usrPaths,
 			Path.Combine(_tempRoot, "bin-catalog"),

@@ -19,11 +19,12 @@ internal sealed record AppServices(
 	CaBundleEngine CaBundleEngine,
 	IScheduleEngine ScheduleEngine,
 	IPrivilegeChecker PrivilegeChecker,
-	Func<string?, ICatalogHttpClient> HttpClientFactory,
+	Func<Uri, string?, ICatalogHttpClient> HttpClientFactory,
 	ScopedPaths SystemPaths,
 	ScopedPaths UserPaths,
 	string BinarySiblingCatalogDir,
-	string PlatformKey);
+	string PlatformKey,
+	IFileOwnershipRestorer? OwnershipRestorer = null);
 
 internal static class AppCompositionRoot {
 	public static AppServices CreateDefault() {
@@ -57,10 +58,11 @@ internal static class AppCompositionRoot {
 			CaBundleEngine: new CaBundleEngine(ownershipRestorer),
 			ScheduleEngine: new NativeScheduleEngine(processRunner, ownershipRestorer, platformKey),
 			PrivilegeChecker: privilegeChecker,
-			HttpClientFactory: static proxy => new RestFetchCatalogHttpClient(proxy),
+			HttpClientFactory: static (baseUrl, proxy) => new RestFetchCatalogHttpClient(baseUrl, proxy),
 			SystemPaths: systemPaths,
 			UserPaths: userPaths,
 			BinarySiblingCatalogDir: binarySiblingCatalog,
-			PlatformKey: platformKey);
+			PlatformKey: platformKey,
+			OwnershipRestorer: ownershipRestorer);
 	}
 }

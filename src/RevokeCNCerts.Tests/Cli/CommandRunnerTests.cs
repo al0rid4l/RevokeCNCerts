@@ -187,7 +187,7 @@ public sealed class CommandRunnerTests : IDisposable {
 			new CaBundleEngine(ownership),
 			schedule,
 			priv,
-			_ => http,
+			(_, _) => http,
 			sysPaths,
 			usrPaths,
 			Path.Combine(_tempRoot, "bin-catalog"),

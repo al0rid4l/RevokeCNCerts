@@ -123,20 +123,23 @@ internal static class CommandLineFactory {
 		var withDbUpdate = false;
 		TargetScope? scope = null;
 		string? catalogPath = null;
+		string? proxy = null;
 
 		var cmd = new Command("sync", "Reconcile trust stores offline from config.json") {
 			new HelpOption(),
 			{ "q|quiet", "Suppress routine output", v => quiet = v is not null },
 			{ "with-db-update", "Check and download online catalog updates before syncing", v => withDbUpdate = v is not null },
 			{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) },
-			{ "catalog=", "Explicit catalog directory path", v => catalogPath = v }
+			{ "catalog=", "Explicit catalog directory path", v => catalogPath = v },
+			{ "proxy=", "Override HTTP/HTTPS proxy URL for --with-db-update", v => proxy = v }
 		};
 
 		cmd.Add(async (_, _) => await runner.RunSyncAsync(new SyncCommandOptions {
 			Quiet = quiet,
 			WithDbUpdate = withDbUpdate,
 			Scope = scope,
-			CatalogPath = catalogPath
+			CatalogPath = catalogPath,
+			Proxy = proxy
 		}, CancellationToken.None).ConfigureAwait(false));
 
 		return cmd;
@@ -189,14 +192,17 @@ internal static class CommandLineFactory {
 
 		var allowDowngrade = false;
 		TargetScope? updateScope = null;
+		string? proxy = null;
 		var updateCmd = new Command("update", "Download and verify signed catalog update") {
 			new HelpOption(),
 			{ "allow-downgrade", "Allow installing a catalog with a lower serial", v => allowDowngrade = v is not null },
-			{ "scope=", "Target scope (all|system|user)", v => updateScope = ParseScope(v) }
+			{ "scope=", "Target scope (all|system|user)", v => updateScope = ParseScope(v) },
+			{ "proxy=", "Override HTTP/HTTPS proxy URL", v => proxy = v }
 		};
 		updateCmd.Add(async (_, _) => await runner.RunDbUpdateAsync(new DbUpdateCommandOptions {
 			AllowDowngrade = allowDowngrade,
-			Scope = updateScope
+			Scope = updateScope,
+			Proxy = proxy
 		}, CancellationToken.None).ConfigureAwait(false));
 
 		string? listCatalog = null;

@@ -1,6 +1,7 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
+
+using RestFetch;
 
 using RevokeCNCerts.Cli.Composition;
 using RevokeCNCerts.Core.Catalog;
@@ -13,8 +14,14 @@ using RevokeCNCerts.Engines.Declarative;
 
 namespace RevokeCNCerts.Cli.Commands;
 
-internal sealed class CommandRunner(AppServices services, TextWriter stdOut, TextWriter stdErr) {
+internal sealed class CommandRunner(
+	AppServices services,
+	TextWriter stdOut,
+	TextWriter stdErr,
+	bool? isNonInteractive = null,
+	Func<string, bool>? confirmPrompt = null) {
 	private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+	private readonly IFileOwnershipRestorer _ownershipRestorer = services.OwnershipRestorer ?? NoOpFileOwnershipRestorer.Instance;
 
 	public AppServices Services => services;
 
@@ -46,12 +53,19 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return ExitCodes.Ok;
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog error: {ex.Message}");
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration/state JSON error: {ex.Message}");
 		}
 		catch (ArgumentException ex) {
-			stdErr.WriteLine($"Invalid policy option: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Invalid policy option: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
 		}
 	}
 
@@ -59,12 +73,38 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 		try {
 			var scope = ResolveEffectiveScope(options.Scope);
 			var isUserScope = scope == TargetScope.User;
+			if (!isUserScope && !services.PrivilegeChecker.IsElevated()) {
+				stdErr.WriteLine($"Elevation required: Administrator / root privileges are required for --scope {scope.ToString().ToLowerInvariant()}.");
+				return ExitCodes.ElevationRequired;
+			}
+
 			var (config, paths, allowlist) = LoadPolicyContext(scope);
 			var policy = MergePolicy(config.Policy, options);
 			var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
 			var ledger = StateLedgerStore.LoadOrEmpty(paths.StateFile);
 			var targetFilter = ToSet(options.Targets);
 			var disabled = ToSet(config.DisabledAdapters);
+
+			if (!options.Yes) {
+				var nonInteractive = isNonInteractive ?? Console.IsInputRedirected;
+				if (nonInteractive && confirmPrompt is null) {
+					return Fail("Refusing non-interactive apply without --yes. Run 'revokecncerts plan' to review changes, then re-run with --yes.");
+				}
+
+				var preview = services.Orchestrator.Plan(catalog, policy, allowlist, scope, ledger, targetFilter, disabled);
+				stdOut.WriteLine($"Planned changes (catalog serial {preview.CatalogSerial}, scope {scope}, {preview.Plans.Count} target(s)):");
+				foreach (var p in preview.Plans) {
+					stdOut.WriteLine($"  - {p.Instance.DisplayName}: +{p.ToAddSha256.Count} add, -{p.ToRemoveSha256.Count} remove, !{p.UnsupportedSha256.Count} unsupported");
+				}
+
+				var accepted = confirmPrompt is not null
+					? confirmPrompt("Proceed with apply? [y/N]: ")
+					: PromptYesNo("Proceed with apply? [y/N]: ");
+				if (!accepted) {
+					stdOut.WriteLine("Apply canceled.");
+					return ExitCodes.Ok;
+				}
+			}
 
 			var summary = services.Orchestrator.Apply(
 				catalog,
@@ -108,19 +148,26 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return ExitCodes.ElevationRequired;
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog error: {ex.Message}");
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration/state JSON error: {ex.Message}");
 		}
 		catch (ArgumentException ex) {
-			stdErr.WriteLine($"Invalid policy option: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Invalid policy option: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
 		}
 	}
 
 	public async Task<int> RunSyncAsync(SyncCommandOptions options, CancellationToken ct) {
 		var scope = ResolveEffectiveScope(options.Scope);
 		if (options.WithDbUpdate) {
-			var dbExit = await RunDbUpdateAsync(new DbUpdateCommandOptions { Scope = scope }, ct).ConfigureAwait(false);
+			var dbExit = await RunDbUpdateAsync(new DbUpdateCommandOptions { Scope = scope, Proxy = options.Proxy }, ct).ConfigureAwait(false);
 			if (dbExit != ExitCodes.Ok) {
 				return dbExit;
 			}
@@ -156,8 +203,19 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return ExitCodes.ElevationRequired;
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog error: {ex.Message}");
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration/state JSON error: {ex.Message}");
+		}
+		catch (ArgumentException ex) {
+			return Fail($"Invalid policy option: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
 		}
 	}
 
@@ -206,60 +264,110 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return summary.ExitCode;
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog error: {ex.Message}");
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration/state JSON error: {ex.Message}");
+		}
+		catch (ArgumentException ex) {
+			return Fail($"Invalid policy option: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
 		}
 	}
 
 	public int RunRestore(RestoreCommandOptions options) {
 		try {
 			var scope = ResolveEffectiveScope(options.Scope);
-			var isUserScope = scope == TargetScope.User;
-			var paths = isUserScope ? services.UserPaths : services.SystemPaths;
-			var ledger = StateLedgerStore.LoadOrEmpty(paths.StateFile);
+			if (scope is TargetScope.System or TargetScope.All && !services.PrivilegeChecker.IsElevated()) {
+				stdErr.WriteLine($"Elevation required: Administrator / root privileges are required to restore --scope {scope.ToString().ToLowerInvariant()}.");
+				return ExitCodes.ElevationRequired;
+			}
 
-			var summary = services.Orchestrator.Restore(scope, ledger, paths.BaselineDir, options.RawBaseline, options.Force);
-			services.StateLedgerStore.Save(paths.StateFile, summary.UpdatedLedger, isUserScope);
+			var totalRestored = 0;
+			var allErrors = new List<string>();
 
-			var schedStatus = services.ScheduleEngine.Remove(scope);
-			stdOut.WriteLine($"Restore completed ({summary.RestoredAdapterKeys.Count} target(s) restored).");
-			stdOut.WriteLine($"Scheduled sync cleanup ({schedStatus.Backend}): {schedStatus.Details ?? "removed"}");
+			if (scope is TargetScope.System or TargetScope.All) {
+				var sysLedger = StateLedgerStore.LoadOrEmpty(services.SystemPaths.StateFile);
+				if (sysLedger.Adapters.Count > 0) {
+					var sysSummary = services.Orchestrator.Restore(TargetScope.System, sysLedger, services.SystemPaths.BaselineDir, options.RawBaseline, options.Force);
+					services.StateLedgerStore.Save(services.SystemPaths.StateFile, sysSummary.UpdatedLedger, isUserScope: false);
+					totalRestored += sysSummary.RestoredAdapterKeys.Count;
+					allErrors.AddRange(sysSummary.Errors);
+				}
+			}
 
-			foreach (var err in summary.Errors) {
+			if (scope is TargetScope.User or TargetScope.All) {
+				var usrLedger = StateLedgerStore.LoadOrEmpty(services.UserPaths.StateFile);
+				if (usrLedger.Adapters.Count > 0) {
+					var usrSummary = services.Orchestrator.Restore(TargetScope.User, usrLedger, services.UserPaths.BaselineDir, options.RawBaseline, options.Force);
+					services.StateLedgerStore.Save(services.UserPaths.StateFile, usrSummary.UpdatedLedger, isUserScope: true);
+					totalRestored += usrSummary.RestoredAdapterKeys.Count;
+					allErrors.AddRange(usrSummary.Errors);
+				}
+			}
+
+			stdOut.WriteLine($"Restore completed ({totalRestored} target(s) restored).");
+			foreach (var err in allErrors) {
 				stdErr.WriteLine($"Restore error: {err}");
 			}
 
-			return summary.HasFailures ? ExitCodes.Error : ExitCodes.Ok;
+			if (allErrors.Count == 0) {
+				var schedStatus = services.ScheduleEngine.Remove(scope);
+				stdOut.WriteLine($"Scheduled sync cleanup ({schedStatus.Backend}): {schedStatus.Details ?? "removed"}");
+			}
+			else {
+				stdErr.WriteLine("Scheduled sync task was retained because restore reported errors; resolve errors and re-run restore.");
+			}
+
+			return allErrors.Count > 0 ? ExitCodes.Error : ExitCodes.Ok;
 		}
 		catch (ElevationRequiredException ex) {
 			stdErr.WriteLine($"Elevation required: {ex.Message}");
 			return ExitCodes.ElevationRequired;
+		}
+		catch (JsonException ex) {
+			return Fail($"State JSON error: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
 		}
 	}
 
 	public async Task<int> RunDbUpdateAsync(DbUpdateCommandOptions options, CancellationToken ct) {
 		try {
 			var scope = ResolveEffectiveScope(options.Scope);
-			var (config, paths, _) = LoadPolicyContext(scope);
-			if (scope == TargetScope.System && !services.PrivilegeChecker.IsElevated()) {
+			var isUserScope = scope == TargetScope.User;
+			if (!isUserScope && !services.PrivilegeChecker.IsElevated()) {
 				stdErr.WriteLine("Elevation required: Updating system catalog requires Administrator / root privileges.");
 				return ExitCodes.ElevationRequired;
 			}
 
+			var (config, paths, _) = LoadPolicyContext(scope);
 			var currentSerial = TryGetCatalogSerial(paths.CatalogDir);
-			var keyTable = new Dictionary<string, string>(CatalogSignatureVerifier.BuiltInOfficialPublicKeys, StringComparer.Ordinal);
-			if (!string.IsNullOrWhiteSpace(config.CatalogPublicKeyPem)) {
-				keyTable["custom"] = config.CatalogPublicKeyPem;
-			}
+			var baseUri = new Uri(config.CatalogUrl);
+			var effectiveProxy = string.IsNullOrWhiteSpace(options.Proxy) ? config.Proxy : options.Proxy;
 
-			var client = services.HttpClientFactory(config.Proxy);
+			var client = services.HttpClientFactory(baseUri, effectiveProxy);
 			try {
-				var updater = new CatalogUpdater(client);
+				var updater = new CatalogUpdater(client, _ownershipRestorer);
 				var result = await updater.UpdateAsync(
-					new Uri(config.CatalogUrl),
+					baseUri,
 					paths.CatalogDir,
 					currentSerial,
-					new CatalogUpdateOptions(keyTable, config.VerifySignature, options.AllowDowngrade),
+					new CatalogUpdateOptions(
+						CatalogSignatureVerifier.BuiltInOfficialPublicKeys,
+						config.VerifySignature,
+						options.AllowDowngrade,
+						CustomPublicKeyPem: config.CatalogPublicKeyPem,
+						IsUserScope: isUserScope),
 					ct).ConfigureAwait(false);
 
 				foreach (var warning in result.Warnings) {
@@ -278,20 +386,34 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			}
 		}
 		catch (CatalogSecurityException ex) {
-			stdErr.WriteLine($"Signature verification failed: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Signature verification failed: {ex.Message}");
 		}
 		catch (CatalogDowngradeException ex) {
-			stdErr.WriteLine($"Downgrade rejected: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Downgrade rejected: {ex.Message}");
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog integrity error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog integrity error: {ex.Message}");
+		}
+		catch (RestFetchException ex) {
+			return Fail($"HTTP client error during db update: {ex.Message}");
 		}
 		catch (HttpRequestException ex) {
-			stdErr.WriteLine($"Network error during db update: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Network error during db update: {ex.Message}");
+		}
+		catch (UriFormatException ex) {
+			return Fail($"Invalid catalog URL: {ex.Message}");
+		}
+		catch (OperationCanceledException) {
+			return Fail("Catalog update canceled or timed out.");
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration JSON error: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error during db update: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied during db update: {ex.Message}");
 		}
 	}
 
@@ -304,8 +426,13 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return ExitCodes.Ok;
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog verification failed: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog verification failed: {ex.Message}");
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration JSON error: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
 		}
 	}
 
@@ -333,14 +460,18 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return ExitCodes.Ok;
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog error: {ex.Message}");
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration JSON error: {ex.Message}");
 		}
 	}
 
 	public int RunSchedule(string action, TargetScope? scopeOverride) {
 		var scope = ResolveEffectiveScope(scopeOverride);
-		if (scope == TargetScope.System && !services.PrivilegeChecker.IsElevated() && !string.Equals(action, "status", StringComparison.OrdinalIgnoreCase)) {
+		if (scope is TargetScope.System or TargetScope.All
+			&& !services.PrivilegeChecker.IsElevated()
+			&& !string.Equals(action, "status", StringComparison.OrdinalIgnoreCase)) {
 			stdErr.WriteLine("Elevation required for system-scope schedule changes.");
 			return ExitCodes.ElevationRequired;
 		}
@@ -358,18 +489,23 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return ExitCodes.Ok;
 		}
 		catch (AdapterOperationException ex) {
-			stdErr.WriteLine($"Schedule error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Schedule error: {ex.Message}");
 		}
 		catch (ArgumentException ex) {
-			stdErr.WriteLine(ex.Message);
-			return ExitCodes.Error;
+			return Fail(ex.Message);
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
 		}
 	}
 
 	public int RunExportNixos(ExportCommandOptions options) {
 		try {
 			var scope = ResolveEffectiveScope(options.Scope);
+			var isUserScope = scope == TargetScope.User;
 			var (config, _, allowlist) = LoadPolicyContext(scope);
 			var policy = MergePolicy(config.Policy, options);
 			var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
@@ -379,10 +515,16 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			if (!string.IsNullOrWhiteSpace(options.OutputPath)) {
 				var dir = Path.GetDirectoryName(options.OutputPath);
 				if (!string.IsNullOrEmpty(dir)) {
-					Directory.CreateDirectory(dir);
+					FileOwnershipHelper.EnsureUserDirectoryOwned(dir, _ownershipRestorer, isUserScope);
 				}
 
-				File.WriteAllText(options.OutputPath, nix, Utf8NoBom);
+				var tmpPath = options.OutputPath + ".tmp." + Guid.NewGuid().ToString("N");
+				File.WriteAllText(tmpPath, nix, Utf8NoBom);
+				File.Move(tmpPath, options.OutputPath, overwrite: true);
+				if (isUserScope) {
+					_ownershipRestorer.RestoreUserOwnershipIfSudo(options.OutputPath);
+				}
+
 				stdOut.WriteLine($"Exported NixOS module to {options.OutputPath} ({selected.Count} entries, serial {catalog.Index.Serial}).");
 			}
 			else {
@@ -392,8 +534,19 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return ExitCodes.Ok;
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog error: {ex.Message}");
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration JSON error: {ex.Message}");
+		}
+		catch (ArgumentException ex) {
+			return Fail($"Invalid policy option: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
 		}
 	}
 
@@ -413,9 +566,33 @@ internal sealed class CommandRunner(AppServices services, TextWriter stdOut, Tex
 			return ExitCodes.Ok;
 		}
 		catch (CatalogIntegrityException ex) {
-			stdErr.WriteLine($"Catalog error: {ex.Message}");
-			return ExitCodes.Error;
+			return Fail($"Catalog error: {ex.Message}");
 		}
+		catch (JsonException ex) {
+			return Fail($"Configuration JSON error: {ex.Message}");
+		}
+		catch (ArgumentException ex) {
+			return Fail($"Invalid policy option: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
+		}
+	}
+
+	private int Fail(string message) {
+		stdErr.WriteLine(message);
+		return ExitCodes.Error;
+	}
+
+	private bool PromptYesNo(string prompt) {
+		stdOut.Write(prompt);
+		stdOut.Flush();
+		var line = Console.ReadLine()?.Trim();
+		return string.Equals(line, "y", StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(line, "yes", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private TargetScope ResolveEffectiveScope(TargetScope? requested) =>
