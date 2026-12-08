@@ -101,7 +101,9 @@
 		<ProjectReference Include="../RevokeCNCerts.Core/RevokeCNCerts.Core.csproj" />
 		<ProjectReference Include="../RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj" />
 		<ProjectReference Include="../RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj" />
+		<PackageReference Include="RestFetch.Core" />
 		<PackageReference Include="XenoAtom.CommandLine" />
 		<PackageReference Include="XenoAtom.Terminal.UI" />
+		<PackageReference Include="ZString" />
 	</ItemGroup>
 </Project>

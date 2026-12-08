@@ -62,6 +62,33 @@
         "resolved": "5.0.0",
         "contentHash": "dDoKi0PnDz31yAyETfRntsLArTlVAVzUzCIvvEDsDsucrl33Dl8pIJG06ePTJTI3tGpeyHS9Cq7Foc/s4EeKcg=="
       },
+      "Polly.Core": {
+        "type": "Transitive",
+        "resolved": "8.9.0",
+        "contentHash": "Imm3q+XvH+8fiOdCkp+GggDQuxN3e4VznbRxODjjJxCurmAIfUEO4dKcPx8RCwocTkvP6Udw2DyXtC+45tu3jA=="
+      },
+      "RestFetch.Common": {
+        "type": "Transitive",
+        "resolved": "0.3.0",
+        "contentHash": "ivcHJgWssrU2mSiQ37znSK75HO2TuFn6s8gmi/QMt+o7wuFuSm7bm4xFQ10yiLoMoVg2ylU4aPlyymcg15LBsg==",
+        "dependencies": {
+          "Polly.Core": "8.9.0",
+          "RestFetch.WebUtilities": "0.3.0"
+        }
+      },
+      "RestFetch.SourceGenerator": {
+        "type": "Transitive",
+        "resolved": "0.3.0",
+        "contentHash": "qqIi+eg3yssjnAs/5XKMJx24KQcV353EP2m4a2Mwcjp5gtFdI7C7sLcGoCHa7aUE2t0SfIbZ6hstK7XAy3++0w=="
+      },
+      "RestFetch.WebUtilities": {
+        "type": "Transitive",
+        "resolved": "0.3.0",
+        "contentHash": "GXqEzhQjR+yAaQexamTrceW3QrZ0Pyx7uuVj556J3XKfVHkaSU5d8PoD5rHENOzfZpb3WLQ5bSF6EBoA2eIx8Q==",
+        "dependencies": {
+          "ZString": "2.6.0"
+        }
+      },
       "System.Security.AccessControl": {
         "type": "Transitive",
         "resolved": "6.0.1",
@@ -159,11 +186,13 @@
       "RevokeCNCerts": {
         "type": "Project",
         "dependencies": {
+          "RestFetch.Core": "[0.3.0, )",
           "RevokeCNCerts.Adapters": "[0.1.0, )",
           "RevokeCNCerts.Core": "[0.1.0, )",
           "RevokeCNCerts.Engines": "[0.1.0, )",
           "XenoAtom.CommandLine": "[2.1.0, )",
-          "XenoAtom.Terminal.UI": "[3.12.0, )"
+          "XenoAtom.Terminal.UI": "[3.12.0, )",
+          "ZString": "[2.6.0, )"
         }
       },
       "revokecncerts.adapters": {
@@ -181,6 +210,18 @@
         "dependencies": {
           "RevokeCNCerts.Core": "[0.1.0, )",
           "ZString": "[2.6.0, )"
+        }
+      },
+      "RestFetch.Core": {
+        "type": "CentralTransitive",
+        "requested": "[0.3.0, )",
+        "resolved": "0.3.0",
+        "contentHash": "Nat/NNmq/Jbz/TWZ3mvDo8fv8+YQxLxq7vrPtd7Yf1xfFaZKdG6VsHJdwfN7GxTOPjaENfKN0PApzztfbU88tw==",
+        "dependencies": {
+          "RestFetch.Common": "0.3.0",
+          "RestFetch.SourceGenerator": "0.3.0",
+          "RestFetch.WebUtilities": "0.3.0",
+          "ZString": "2.6.0"
         }
       },
       "XenoAtom.CommandLine": {

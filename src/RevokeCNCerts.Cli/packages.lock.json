@@ -14,6 +14,18 @@
         "resolved": "11.0.0",
         "contentHash": "gK2aq4XvChj5kvozpPHrkfKkr7zc5Z4xoTrJb4GPZzDEPMlCk0TX632bwY3LsWcX2UVcVRQBBGzsBGC2lq6YhA=="
       },
+      "RestFetch.Core": {
+        "type": "Direct",
+        "requested": "[0.3.0, )",
+        "resolved": "0.3.0",
+        "contentHash": "Nat/NNmq/Jbz/TWZ3mvDo8fv8+YQxLxq7vrPtd7Yf1xfFaZKdG6VsHJdwfN7GxTOPjaENfKN0PApzztfbU88tw==",
+        "dependencies": {
+          "RestFetch.Common": "0.3.0",
+          "RestFetch.SourceGenerator": "0.3.0",
+          "RestFetch.WebUtilities": "0.3.0",
+          "ZString": "2.6.0"
+        }
+      },
       "XenoAtom.CommandLine": {
         "type": "Direct",
         "requested": "[2.1.0, )",
@@ -28,6 +40,39 @@
         "dependencies": {
           "XenoAtom.Ansi": "1.7.1",
           "XenoAtom.Terminal": "2.5.0"
+        }
+      },
+      "ZString": {
+        "type": "Direct",
+        "requested": "[2.6.0, )",
+        "resolved": "2.6.0",
+        "contentHash": "XE8a+11nZg0LRaf+RGABEWaHIf8yGd5w8v/Ra1iWxMBmAVzwuKbW7G21mS0U7w7sh1lYcgckInWGgnz4qyET8A=="
+      },
+      "Polly.Core": {
+        "type": "Transitive",
+        "resolved": "8.9.0",
+        "contentHash": "Imm3q+XvH+8fiOdCkp+GggDQuxN3e4VznbRxODjjJxCurmAIfUEO4dKcPx8RCwocTkvP6Udw2DyXtC+45tu3jA=="
+      },
+      "RestFetch.Common": {
+        "type": "Transitive",
+        "resolved": "0.3.0",
+        "contentHash": "ivcHJgWssrU2mSiQ37znSK75HO2TuFn6s8gmi/QMt+o7wuFuSm7bm4xFQ10yiLoMoVg2ylU4aPlyymcg15LBsg==",
+        "dependencies": {
+          "Polly.Core": "8.9.0",
+          "RestFetch.WebUtilities": "0.3.0"
+        }
+      },
+      "RestFetch.SourceGenerator": {
+        "type": "Transitive",
+        "resolved": "0.3.0",
+        "contentHash": "qqIi+eg3yssjnAs/5XKMJx24KQcV353EP2m4a2Mwcjp5gtFdI7C7sLcGoCHa7aUE2t0SfIbZ6hstK7XAy3++0w=="
+      },
+      "RestFetch.WebUtilities": {
+        "type": "Transitive",
+        "resolved": "0.3.0",
+        "contentHash": "GXqEzhQjR+yAaQexamTrceW3QrZ0Pyx7uuVj556J3XKfVHkaSU5d8PoD5rHENOzfZpb3WLQ5bSF6EBoA2eIx8Q==",
+        "dependencies": {
+          "ZString": "2.6.0"
         }
       },
       "Wcwidth": {
@@ -67,12 +112,6 @@
           "RevokeCNCerts.Core": "[0.1.0, )",
           "ZString": "[2.6.0, )"
         }
-      },
-      "ZString": {
-        "type": "CentralTransitive",
-        "requested": "[2.6.0, )",
-        "resolved": "2.6.0",
-        "contentHash": "XE8a+11nZg0LRaf+RGABEWaHIf8yGd5w8v/Ra1iWxMBmAVzwuKbW7G21mS0U7w7sh1lYcgckInWGgnz4qyET8A=="
       }
     },
     "net11.0/any": {},
