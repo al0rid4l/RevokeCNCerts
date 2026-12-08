@@ -103,7 +103,7 @@ src/
     - `NssReadState ReadDistrustedCerts(string profileDir)`
     - `IReadOnlyList<string> ApplyDistrust(string profileDir, IReadOnlyList<LoadedCertEntry> toAdd, IReadOnlyList<string> toRemoveSha256, BaselineBackupManager baselineBackup, string baselineDir, string adapterId, bool isUserScope)`
     - `void Restore(string profileDir, AdapterLedgerEntry owned, BaselineBackupManager baselineBackup, string baselineDir, bool rawBaseline, bool force, bool isUserScope)`
-  - Writes `CKO_CERTIFICATE` + `CKO_NSS_TRUST` (`p,p,p` = `CKT_NSS_NOT_TRUSTED`) rows into `cert9.db` `nssPublic` AND valid HMAC signatures into `cert9.db` `metaData` matching real NSS softoken format (verified byte-for-byte against `libnss3-tools` `certutil` on Debian 12!).
+  - Writes `CKO_CERTIFICATE` + `CKO_NSS_TRUST` (`p,p,p` = `CKT_NSS_NOT_TRUSTED`) rows into `cert9.db` `nssPublic` AND valid PBMAC1 HMAC signatures into `key4.db` `metaData` matching real NSS softoken format (verified byte-for-byte against `libnss3-tools` `certutil` on Debian 12!).
   - Captures first-touch baseline copies of `cert9.db` and `key4.db`, enforces `PRAGMA journal_mode=DELETE` so no root-owned WAL/SHM lingers, and restores `SUDO_USER` ownership.
 
 - [ ] **Step 1: Write failing `NssEngineTests` (Review Focus #1, #2, #3, #5)**

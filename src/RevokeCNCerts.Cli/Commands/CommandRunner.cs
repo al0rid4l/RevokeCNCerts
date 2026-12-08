@@ -181,6 +181,7 @@ internal sealed class CommandRunner(
 		try {
 			var isUserScope = scope == TargetScope.User;
 			var (config, paths, allowlist) = LoadPolicyContext(scope);
+			ApplyBrowserPolicySetting(config.ForceBrowserPolicy);
 			var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
 			var ledger = StateLedgerStore.LoadOrEmpty(paths.StateFile);
 			var disabled = ToSet(config.DisabledAdapters);
@@ -299,6 +300,12 @@ internal sealed class CommandRunner(
 
 			if (scope is TargetScope.System or TargetScope.All) {
 				var sysLedger = StateLedgerStore.LoadOrEmpty(services.SystemPaths.StateFile);
+				var sysCfg = ConfigStore.LoadOrDefault(services.SystemPaths.ConfigFile);
+				var hadForcedChromium = sysCfg.ForceBrowserPolicy
+					|| sysLedger.Adapters.Values.Any(static e =>
+						string.Equals(e.AdapterId, "browser-chromium", StringComparison.Ordinal)
+						&& e.OwnedSha256.Count > 0);
+				ApplyBrowserPolicySetting(hadForcedChromium);
 				if (sysLedger.Adapters.Count > 0) {
 					var sysSummary = services.Orchestrator.Restore(TargetScope.System, sysLedger, services.SystemPaths.BaselineDir, options.RawBaseline, options.Force);
 					services.StateLedgerStore.Save(services.SystemPaths.StateFile, sysSummary.UpdatedLedger, isUserScope: false);
