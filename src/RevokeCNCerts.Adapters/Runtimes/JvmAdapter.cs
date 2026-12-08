@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 using RevokeCNCerts.Core.Catalog;
 using RevokeCNCerts.Core.Models;
 using RevokeCNCerts.Core.Orchestration;
@@ -11,6 +13,8 @@ public sealed class JvmAdapter(
 	IReadOnlyList<string>? searchRootsOverride = null,
 	string? userHomeOverride = null) : ITargetAdapter {
 	public const string AdapterId = "runtime-jvm";
+	private readonly Dictionary<string, string?> _keytoolByCacerts =
+		new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
 	public string Id => AdapterId;
 	public TargetCategory Category => TargetCategory.Runtime;
@@ -25,6 +29,7 @@ public sealed class JvmAdapter(
 		var found = JvmInstallationLocator.Discover(roots, userHomeOverride);
 		var instances = new List<TargetInstance>(found.Count);
 		foreach (var item in found) {
+			_keytoolByCacerts[item.CacertsPath] = item.KeytoolPath;
 			if (effectiveScope != TargetScope.All && item.Scope != effectiveScope) {
 				continue;
 			}
@@ -40,23 +45,18 @@ public sealed class JvmAdapter(
 		var tlsDesired = desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).ToList();
 		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, tlsDesired);
 
-		IReadOnlyList<JvmTrustedCert> currentCerts;
-		try {
-			currentCerts = jvmEngine.ListTrustedCerts(cacertsPath);
-		}
-		catch (AdapterOperationException ex) {
+		if (!TryListCerts(cacertsPath, out var currentCerts, out var errorReason)) {
 			return new TargetPlan(
 				instance,
 				[],
 				[],
 				[],
-				[.. desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).Select(static e => e.Metadata.Sha256)],
-				Notes: ex.Message);
+				[.. tlsDesired.Select(static e => e.Metadata.Sha256)],
+				Notes: errorReason);
 		}
 
 		var presentShas = new HashSet<string>(currentCerts.Select(static c => c.Sha256), StringComparer.OrdinalIgnoreCase);
 
-		// For PositiveTrustOnly stores, "currently blocked" means NOT present in cacerts!
 		var blockedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		foreach (var item in applicable) {
 			if (!presentShas.Contains(item.Metadata.Sha256)) {
@@ -64,7 +64,6 @@ public sealed class JvmAdapter(
 			}
 		}
 
-		// Any owned SHA-256 no longer in desired (e.g. newly allowlisted) that is still absent must be re-imported!
 		foreach (var ownedSha in owned.OwnedSha256) {
 			if (!presentShas.Contains(ownedSha)) {
 				blockedSet.Add(ownedSha);
@@ -102,6 +101,7 @@ public sealed class JvmAdapter(
 			}
 		}
 
+		_keytoolByCacerts.TryGetValue(cacertsPath, out var keytoolPath);
 		var outcome = jvmEngine.ApplyChanges(
 			cacertsPath,
 			removeSet,
@@ -109,7 +109,8 @@ public sealed class JvmAdapter(
 			baselineBackup,
 			baselineDir,
 			Id,
-			isUserScope);
+			isUserScope,
+			keytoolPathOverride: keytoolPath);
 
 		return new ApplyResult(plan.Instance, true, outcome.RemovedSha256, outcome.RestoredSha256, outcome.NewlyArchived);
 	}
@@ -119,18 +120,14 @@ public sealed class JvmAdapter(
 		var tlsDesired = desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).ToList();
 		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, tlsDesired);
 
-		IReadOnlyList<JvmTrustedCert> currentCerts;
-		try {
-			currentCerts = jvmEngine.ListTrustedCerts(cacertsPath);
-		}
-		catch (AdapterOperationException ex) {
+		if (!TryListCerts(cacertsPath, out var currentCerts, out var errorReason)) {
 			return new VerifyResult(
 				instance,
 				VerifyStatus.Unsupported,
 				[],
 				[],
-				[.. desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).Select(static e => e.Metadata.Sha256)],
-				Reason: ex.Message);
+				[.. tlsDesired.Select(static e => e.Metadata.Sha256)],
+				Reason: errorReason);
 		}
 
 		var presentShas = new HashSet<string>(currentCerts.Select(static c => c.Sha256), StringComparer.OrdinalIgnoreCase);
@@ -171,6 +168,44 @@ public sealed class JvmAdapter(
 		bool rawBaseline,
 		bool force) {
 		var cacertsPath = instance.Location ?? instance.InstanceId;
-		jvmEngine.Restore(cacertsPath, owned, baselineBackup, baselineDir, rawBaseline, force, isUserScope: instance.Scope == TargetScope.User);
+		_keytoolByCacerts.TryGetValue(cacertsPath, out var keytoolPath);
+		jvmEngine.Restore(
+			cacertsPath,
+			owned,
+			baselineBackup,
+			baselineDir,
+			rawBaseline,
+			force,
+			isUserScope: instance.Scope == TargetScope.User,
+			keytoolPathOverride: keytoolPath);
+	}
+
+	private bool TryListCerts(string cacertsPath, out IReadOnlyList<JvmTrustedCert> certs, out string? errorReason) {
+		_keytoolByCacerts.TryGetValue(cacertsPath, out var keytoolPath);
+		try {
+			certs = jvmEngine.ListTrustedCerts(cacertsPath, keytoolPathOverride: keytoolPath);
+			errorReason = null;
+			return true;
+		}
+		catch (AdapterOperationException ex) {
+			certs = [];
+			errorReason = ex.Message;
+			return false;
+		}
+		catch (UnauthorizedAccessException ex) {
+			certs = [];
+			errorReason = $"Access denied reading JVM cacerts '{cacertsPath}': {ex.Message}";
+			return false;
+		}
+		catch (IOException ex) {
+			certs = [];
+			errorReason = $"I/O error reading JVM cacerts '{cacertsPath}': {ex.Message}";
+			return false;
+		}
+		catch (CryptographicException ex) {
+			certs = [];
+			errorReason = $"Cryptographic error reading JVM cacerts '{cacertsPath}': {ex.Message}";
+			return false;
+		}
 	}
 }

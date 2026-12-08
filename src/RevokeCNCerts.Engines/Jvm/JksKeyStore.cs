@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -16,6 +17,7 @@ public sealed class JksKeyStore {
 	private const uint Version2 = 2u;
 	private const uint TagPrivateKey = 1u;
 	private const uint TagTrustedCert = 2u;
+	private const int MinEntryBytes = 18;
 	private static readonly byte[] IntegrityWhitener = "Mighty Aphrodite"u8.ToArray();
 
 	public uint Version { get; }
@@ -79,8 +81,8 @@ public sealed class JksKeyStore {
 		}
 
 		var entryCount = ReadInt32BigEndian(body, ref offset);
-		if (entryCount < 0) {
-			throw new AdapterOperationException("Invalid JKS entry count.");
+		if (entryCount < 0 || entryCount > (body.Length - offset) / MinEntryBytes) {
+			throw new AdapterOperationException($"Invalid JKS entry count {entryCount}.");
 		}
 
 		var trusted = new List<JksTrustedCertEntry>(entryCount);
@@ -88,24 +90,24 @@ public sealed class JksKeyStore {
 
 		for (var i = 0; i < entryCount; i++) {
 			var tag = ReadUInt32BigEndian(body, ref offset);
-			var alias = ReadJavaUtf(body, ref offset);
+			var alias = ReadJavaModifiedUtf(body, ref offset);
 			var timestamp = ReadInt64BigEndian(body, ref offset);
 
 			if (tag == TagTrustedCert) {
-				var certType = version == Version2 ? ReadJavaUtf(body, ref offset) : "X.509";
+				var certType = version == Version2 ? ReadJavaModifiedUtf(body, ref offset) : "X.509";
 				var der = ReadByteArray(body, ref offset);
 				trusted.Add(new JksTrustedCertEntry(alias, timestamp, certType, der));
 			}
 			else if (tag == TagPrivateKey) {
 				var encodedKey = ReadByteArray(body, ref offset);
 				var chainCount = ReadInt32BigEndian(body, ref offset);
-				if (chainCount < 0) {
+				if (chainCount < 0 || chainCount > (body.Length - offset) / 4) {
 					throw new AdapterOperationException("Invalid JKS certificate chain length.");
 				}
 
 				var chain = new List<(string CertType, byte[] RawDer)>(chainCount);
 				for (var c = 0; c < chainCount; c++) {
-					var certType = version == Version2 ? ReadJavaUtf(body, ref offset) : "X.509";
+					var certType = version == Version2 ? ReadJavaModifiedUtf(body, ref offset) : "X.509";
 					var der = ReadByteArray(body, ref offset);
 					chain.Add((certType, der));
 				}
@@ -115,6 +117,10 @@ public sealed class JksKeyStore {
 			else {
 				throw new AdapterOperationException($"Unknown JKS entry tag {tag}.");
 			}
+		}
+
+		if (offset != body.Length) {
+			throw new AdapterOperationException($"Trailing unparsed bytes in JKS stream ({body.Length - offset} bytes).");
 		}
 
 		return new JksKeyStore(version, trusted, privateKeys);
@@ -128,13 +134,13 @@ public sealed class JksKeyStore {
 
 		foreach (var pk in PrivateKeys) {
 			WriteUInt32BigEndian(ms, TagPrivateKey);
-			WriteJavaUtf(ms, pk.Alias);
+			WriteJavaModifiedUtf(ms, pk.Alias);
 			WriteInt64BigEndian(ms, pk.TimestampMs);
 			WriteByteArray(ms, pk.EncodedKey);
 			WriteInt32BigEndian(ms, pk.Chain.Count);
 			foreach (var (certType, rawDer) in pk.Chain) {
 				if (Version == Version2) {
-					WriteJavaUtf(ms, certType);
+					WriteJavaModifiedUtf(ms, certType);
 				}
 
 				WriteByteArray(ms, rawDer);
@@ -143,10 +149,10 @@ public sealed class JksKeyStore {
 
 		foreach (var tc in TrustedCerts) {
 			WriteUInt32BigEndian(ms, TagTrustedCert);
-			WriteJavaUtf(ms, tc.Alias);
+			WriteJavaModifiedUtf(ms, tc.Alias);
 			WriteInt64BigEndian(ms, tc.TimestampMs);
 			if (Version == Version2) {
-				WriteJavaUtf(ms, string.IsNullOrEmpty(tc.CertType) ? "X.509" : tc.CertType);
+				WriteJavaModifiedUtf(ms, string.IsNullOrEmpty(tc.CertType) ? "X.509" : tc.CertType);
 			}
 
 			WriteByteArray(ms, tc.RawDer);
@@ -190,14 +196,87 @@ public sealed class JksKeyStore {
 		return val;
 	}
 
-	private static string ReadJavaUtf(ReadOnlySpan<byte> buf, ref int offset) {
+	internal static string ReadJavaModifiedUtf(ReadOnlySpan<byte> buf, ref int offset) {
 		EnsureAvailable(buf, offset, 2);
 		var len = BinaryPrimitives.ReadUInt16BigEndian(buf.Slice(offset, 2));
 		offset += 2;
 		EnsureAvailable(buf, offset, len);
-		var text = Encoding.UTF8.GetString(buf.Slice(offset, len));
+		var slice = buf.Slice(offset, len);
 		offset += len;
-		return text;
+
+		var chars = new char[len];
+		var charCount = 0;
+		var i = 0;
+		while (i < slice.Length) {
+			var b0 = slice[i];
+			if ((b0 & 0x80) == 0) {
+				chars[charCount++] = (char)b0;
+				i++;
+			}
+			else if ((b0 & 0xE0) == 0xC0) {
+				if (i + 1 >= slice.Length || (slice[i + 1] & 0xC0) != 0x80) {
+					throw new AdapterOperationException("Invalid Modified UTF-8 2-byte sequence in JKS.");
+				}
+
+				chars[charCount++] = (char)(((b0 & 0x1F) << 6) | (slice[i + 1] & 0x3F));
+				i += 2;
+			}
+			else if ((b0 & 0xF0) == 0xE0) {
+				if (i + 2 >= slice.Length || (slice[i + 1] & 0xC0) != 0x80 || (slice[i + 2] & 0xC0) != 0x80) {
+					throw new AdapterOperationException("Invalid Modified UTF-8 3-byte sequence in JKS.");
+				}
+
+				chars[charCount++] = (char)(((b0 & 0x0F) << 12) | ((slice[i + 1] & 0x3F) << 6) | (slice[i + 2] & 0x3F));
+				i += 3;
+			}
+			else {
+				throw new AdapterOperationException($"Invalid Modified UTF-8 lead byte 0x{b0:X2} in JKS.");
+			}
+		}
+
+		return new string(chars, 0, charCount);
+	}
+
+	internal static void WriteJavaModifiedUtf(Stream stream, string value) {
+		var byteLen = 0;
+		foreach (var ch in value) {
+			if (ch is >= '\u0001' and <= '\u007F') {
+				byteLen += 1;
+			}
+			else if (ch <= '\u07FF') {
+				byteLen += 2;
+			}
+			else {
+				byteLen += 3;
+			}
+		}
+
+		if (byteLen > ushort.MaxValue) {
+			throw new AdapterOperationException($"JKS Modified UTF-8 string exceeds 65535 bytes: '{value[..32]}...'.");
+		}
+
+		Span<byte> lenBuf = stackalloc byte[2];
+		BinaryPrimitives.WriteUInt16BigEndian(lenBuf, (ushort)byteLen);
+		stream.Write(lenBuf);
+
+		var encoded = new byte[byteLen];
+		var pos = 0;
+		foreach (var ch in value) {
+			if (ch is >= '\u0001' and <= '\u007F') {
+				encoded[pos++] = (byte)ch;
+			}
+			else if (ch <= '\u07FF') {
+				encoded[pos++] = (byte)(0xC0 | ((ch >> 6) & 0x1F));
+				encoded[pos++] = (byte)(0x80 | (ch & 0x3F));
+			}
+			else {
+				encoded[pos++] = (byte)(0xE0 | ((ch >> 12) & 0x0F));
+				encoded[pos++] = (byte)(0x80 | ((ch >> 6) & 0x3F));
+				encoded[pos++] = (byte)(0x80 | (ch & 0x3F));
+			}
+		}
+
+		stream.Write(encoded);
 	}
 
 	private static byte[] ReadByteArray(ReadOnlySpan<byte> buf, ref int offset) {
@@ -212,6 +291,7 @@ public sealed class JksKeyStore {
 		return bytes;
 	}
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private static void EnsureAvailable(ReadOnlySpan<byte> buf, int offset, int needed) {
 		if (needed < 0 || offset > buf.Length - needed) {
 			throw new AdapterOperationException("Unexpected end of JKS stream.");
@@ -234,18 +314,6 @@ public sealed class JksKeyStore {
 		Span<byte> buf = stackalloc byte[8];
 		BinaryPrimitives.WriteInt64BigEndian(buf, value);
 		stream.Write(buf);
-	}
-
-	private static void WriteJavaUtf(Stream stream, string value) {
-		var bytes = Encoding.UTF8.GetBytes(value);
-		if (bytes.Length > ushort.MaxValue) {
-			throw new AdapterOperationException($"JKS UTF string exceeds 65535 bytes: '{value[..32]}...'.");
-		}
-
-		Span<byte> lenBuf = stackalloc byte[2];
-		BinaryPrimitives.WriteUInt16BigEndian(lenBuf, (ushort)bytes.Length);
-		stream.Write(lenBuf);
-		stream.Write(bytes);
 	}
 
 	private static void WriteByteArray(Stream stream, byte[] bytes) {

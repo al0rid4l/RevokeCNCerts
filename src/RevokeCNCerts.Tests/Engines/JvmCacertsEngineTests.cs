@@ -157,6 +157,67 @@ public sealed class JvmCacertsEngineTests : IDisposable {
 		Assert.Equal(2, engine.ListTrustedCerts(p12Path).Count);
 	}
 
+	[Fact]
+	public void ParseKeytoolListRfcExcludesPrivateKeyEntryChains() {
+		var privLeaf = EphemeralCertFactory.CreateRootCa("CN=User Private Key Leaf, C=US");
+		var trustedCa = EphemeralCertFactory.CreateRootCa("CN=Trusted Root CA, C=CN");
+
+		var rfcOutput = $"""
+			Alias name: my-tls-key
+			Creation date: Dec 8, 2026
+			Entry type: PrivateKeyEntry
+			Certificate chain length: 1
+			Certificate[1]:
+			{privLeaf.Pem}
+			*******************************************
+			Alias name: cn-ca
+			Creation date: Dec 8, 2026
+			Entry type: trustedCertEntry
+			{trustedCa.Pem}
+			""";
+
+		var parsed = JvmCacertsEngine.ParseKeytoolListRfc(rfcOutput);
+		var single = Assert.Single(parsed);
+		Assert.Equal("cn-ca", single.Alias);
+		Assert.Equal(trustedCa.Sha256, single.Sha256);
+	}
+
+	[Fact]
+	public void JksReimportAllocatesUniqueAliasOnCollisionAndPreservesPrivateKeys() {
+		var cnRoot = EphemeralCertFactory.CreateRootCa("CN=Test CN Root, C=CN");
+		var otherCert = EphemeralCertFactory.CreateRootCa("CN=Existing Alias Occupant, C=US");
+		var cacertsPath = Path.Combine(_tempRoot, "jks-collision", "lib", "security", "cacerts");
+		Directory.CreateDirectory(Path.GetDirectoryName(cacertsPath)!);
+
+		// Pre-populate keystore with a PrivateKeyEntry occupying "cn-alias" and a non-BMP trusted cert alias.
+		var ks = new JksKeyStore(
+			2,
+			[new JksTrustedCertEntry("cert-\U0001F512-key", 1700000000000L, "X.509", otherCert.RawDer)],
+			[new JksRawPrivateKeyEntry("cn-alias", 1700000000001L, [1, 2, 3, 4], [("X.509", otherCert.RawDer)])]);
+		File.WriteAllBytes(cacertsPath, ks.Serialize());
+
+		var engine = new JvmCacertsEngine(new NoOpProcessRunner(), NoOpFileOwnershipRestorer.Instance);
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+		var arch = new ArchivedCert("cn-alias", cnRoot.Sha256, cnRoot.Base64Der);
+
+		var outcome = engine.ApplyChanges(
+			cacertsPath,
+			new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+			[arch],
+			backup,
+			Path.Combine(_tempRoot, "base-coll"),
+			"runtime-jvm",
+			isUserScope: true);
+
+		Assert.Equal([cnRoot.Sha256], outcome.RestoredSha256);
+		var reloaded = JksKeyStore.Load(cacertsPath);
+		Assert.Single(reloaded.PrivateKeys);
+		Assert.Equal("cn-alias", reloaded.PrivateKeys[0].Alias);
+		Assert.Equal(2, reloaded.TrustedCerts.Count);
+		Assert.Contains(reloaded.TrustedCerts, c => c.Alias == "cn-alias-restored-1" && c.RawDer.SequenceEqual(cnRoot.RawDer));
+		Assert.Contains(reloaded.TrustedCerts, c => c.Alias == "cert-\U0001F512-key");
+	}
+
 	private static string? FindHostKeytool() {
 		var exe = OperatingSystem.IsWindows() ? "keytool.exe" : "keytool";
 		var javaHome = Environment.GetEnvironmentVariable("JAVA_HOME");
