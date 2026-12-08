@@ -15,10 +15,12 @@ public enum NssKeyStatus {
 public sealed record NssKeyMaterial(
 	NssKeyStatus Status,
 	byte[]? SigningKey,
-	string? Details = null);
+	string? Details = null,
+	byte[]? GlobalSalt = null);
 
 public static class NssKey4Reader {
 	private const string OidPbes2 = "1.2.840.113549.1.5.13";
+	private const string OidPbmac1 = "1.2.840.113549.1.5.14";
 	private const string OidPbkdf2 = "1.2.840.113549.1.5.12";
 	private const string OidHmacWithSha1 = "1.2.840.113549.2.7";
 	private const string OidHmacWithSha256 = "1.2.840.113549.2.9";
@@ -85,14 +87,14 @@ public static class NssKey4Reader {
 			}
 
 			if (encryptedKeyBlob is null) {
-				return new NssKeyMaterial(NssKeyStatus.Unlocked, null, "Profile unlocked, no SDR key row present yet.");
+				return new NssKeyMaterial(NssKeyStatus.Unlocked, null, "Profile unlocked; PBMAC1 uses globalSalt.", globalSalt);
 			}
 
 			if (!TryDecryptPbe(globalSalt, encryptedKeyBlob, out var rawSigningKey)) {
 				return new NssKeyMaterial(NssKeyStatus.MissingOrCorrupt, null, "Failed to unwrap nssPrivate key blob.");
 			}
 
-			return new NssKeyMaterial(NssKeyStatus.Unlocked, rawSigningKey);
+			return new NssKeyMaterial(NssKeyStatus.Unlocked, rawSigningKey, null, globalSalt);
 		}
 		catch (SqliteException ex) {
 			return new NssKeyMaterial(NssKeyStatus.MissingOrCorrupt, null, $"SQLite error reading key4.db: {ex.Message}");
@@ -100,6 +102,138 @@ public static class NssKey4Reader {
 		catch (IOException ex) {
 			return new NssKeyMaterial(NssKeyStatus.MissingOrCorrupt, null, $"I/O error reading key4.db: {ex.Message}");
 		}
+	}
+
+	public static byte[] BuildPbmac1Signature(
+		byte[] globalSalt,
+		uint objectId,
+		uint attrType,
+		ReadOnlySpan<byte> attrValue) {
+		var entrySalt = RandomNumberGenerator.GetBytes(32);
+		const int iterations = 1;
+		const int keyLen = 32;
+
+		var macKey = DerivePbmac1Key(globalSalt, entrySalt, iterations, keyLen, HashAlgorithmName.SHA256);
+		var mac = ComputeAttributeMac(macKey, objectId, attrType, attrValue, HashAlgorithmName.SHA256);
+
+		var writer = new AsnWriter(AsnEncodingRules.DER);
+		using (writer.PushSequence()) {
+			using (writer.PushSequence()) {
+				writer.WriteObjectIdentifier(OidPbmac1);
+				using (writer.PushSequence()) {
+					using (writer.PushSequence()) {
+						writer.WriteObjectIdentifier(OidPbkdf2);
+						using (writer.PushSequence()) {
+							writer.WriteOctetString(entrySalt);
+							writer.WriteInteger(iterations);
+							writer.WriteInteger(keyLen);
+							using (writer.PushSequence()) {
+								writer.WriteObjectIdentifier(OidHmacWithSha256);
+							}
+						}
+					}
+
+					using (writer.PushSequence()) {
+						writer.WriteObjectIdentifier(OidHmacWithSha256);
+					}
+				}
+			}
+
+			writer.WriteOctetString(mac);
+		}
+
+		return writer.Encode();
+	}
+
+	public static bool VerifyPbmac1Signature(
+		byte[] globalSalt,
+		byte[] signatureDer,
+		uint objectId,
+		uint attrType,
+		ReadOnlySpan<byte> attrValue) {
+		try {
+			var root = new AsnReader(signatureDer, AsnEncodingRules.BER);
+			var outerSeq = root.ReadSequence();
+			var algSeq = outerSeq.ReadSequence();
+			var algOid = algSeq.ReadObjectIdentifier();
+			if (!string.Equals(algOid, OidPbmac1, StringComparison.Ordinal)) {
+				return false;
+			}
+
+			var pbmacParams = algSeq.ReadSequence();
+			var kdfSeq = pbmacParams.ReadSequence();
+			if (!string.Equals(kdfSeq.ReadObjectIdentifier(), OidPbkdf2, StringComparison.Ordinal)) {
+				return false;
+			}
+
+			var pbkdf2Params = kdfSeq.ReadSequence();
+			var entrySalt = pbkdf2Params.ReadOctetString();
+			if (!pbkdf2Params.TryReadInt32(out var iterations) || iterations <= 0) {
+				return false;
+			}
+
+			var keyLen = 32;
+			var prfHash = HashAlgorithmName.SHA1;
+			if (pbkdf2Params.HasData && pbkdf2Params.PeekTag() == Asn1Tag.Integer) {
+				if (pbkdf2Params.TryReadInt32(out var explicitLen) && explicitLen > 0) {
+					keyLen = explicitLen;
+				}
+			}
+
+			if (pbkdf2Params.HasData && pbkdf2Params.PeekTag() == Asn1Tag.Sequence) {
+				var prfSeq = pbkdf2Params.ReadSequence();
+				prfHash = prfSeq.ReadObjectIdentifier() == OidHmacWithSha256
+					? HashAlgorithmName.SHA256
+					: HashAlgorithmName.SHA1;
+			}
+
+			var macAlgSeq = pbmacParams.ReadSequence();
+			var macHash = macAlgSeq.ReadObjectIdentifier() == OidHmacWithSha256
+				? HashAlgorithmName.SHA256
+				: HashAlgorithmName.SHA1;
+
+			var expectedMac = outerSeq.ReadOctetString();
+			var macKey = DerivePbmac1Key(globalSalt, entrySalt, iterations, keyLen, prfHash);
+			var actualMac = ComputeAttributeMac(macKey, objectId, attrType, attrValue, macHash);
+			return CryptographicOperations.FixedTimeEquals(actualMac, expectedMac);
+		}
+		catch (AsnContentException) {
+			return false;
+		}
+		catch (CryptographicException) {
+			return false;
+		}
+	}
+
+	private static byte[] DerivePbmac1Key(
+		byte[] globalSalt,
+		byte[] entrySalt,
+		int iterations,
+		int keyLen,
+		HashAlgorithmName prfHash) {
+		byte[] pwKey;
+		using (var sha1 = IncrementalHash.CreateHash(HashAlgorithmName.SHA1)) {
+			sha1.AppendData(globalSalt);
+			pwKey = sha1.GetHashAndReset();
+		}
+
+		return Rfc2898DeriveBytes.Pbkdf2(pwKey, entrySalt, iterations, prfHash, keyLen);
+	}
+
+	private static byte[] ComputeAttributeMac(
+		byte[] macKey,
+		uint objectId,
+		uint attrType,
+		ReadOnlySpan<byte> attrValue,
+		HashAlgorithmName macHash) {
+		Span<byte> header = stackalloc byte[8];
+		System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(header[..4], objectId);
+		System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(header[4..], attrType);
+
+		using var hmac = IncrementalHash.CreateHMAC(macHash, macKey);
+		hmac.AppendData(header);
+		hmac.AppendData(attrValue);
+		return hmac.GetHashAndReset();
 	}
 
 	internal static bool TryDecryptPbe(byte[] globalSalt, byte[] encryptedPrivateKeyInfoDer, out byte[] plaintext) {
