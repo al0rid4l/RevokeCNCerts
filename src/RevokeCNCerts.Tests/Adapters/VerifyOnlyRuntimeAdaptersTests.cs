@@ -128,6 +128,42 @@ public sealed class VerifyOnlyRuntimeAdaptersTests : IDisposable {
 		Assert.Equal(VerifyStatus.PartiallyProtected, zigLinux.Verify(linuxInst, desired).Status);
 	}
 
+	[Fact]
+	public void LinuxP11KitRuntimeInheritanceChecksExtractedPemBundleAndReportsPartiallyProtectedForNonRoots() {
+		var cnRoot = EphemeralCertFactory.CreateRootCa("CN=CN Root, C=CN");
+		var cross = EphemeralCertFactory.CreateRootCa("CN=CN Cross, C=CN");
+		var legit = EphemeralCertFactory.CreateRootCa("CN=Legit Root, C=US");
+
+		var desired = new List<LoadedCertEntry> {
+			new(EphemeralCertFactory.CreateEntry("r1", "CN Root", "CFCA", cnRoot, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High),
+				X509CertificateHelper.FromX509Certificate2(cnRoot.Certificate)),
+			new(EphemeralCertFactory.CreateEntry("c1", "CN Cross", "CFCA", cross, CertRegion.Cn, CertCategory.CrossSignedCa, CertSeverity.High),
+				X509CertificateHelper.FromX509Certificate2(cross.Certificate))
+		};
+
+		// Simulate Fedora p11-kit root layout where extracted PEM has removed cnRoot, leaving legit.
+		var fakeRoot = Path.Combine(_tempRoot, "fedora-root");
+		Directory.CreateDirectory(Path.Combine(fakeRoot, "etc", "pki", "ca-trust", "source", "blacklist"));
+		var extractedPem = Path.Combine(_tempRoot, "tls-ca-bundle.pem");
+		File.WriteAllText(extractedPem, legit.Pem);
+
+		var checker = new OsTrustInheritanceChecker(
+			null,
+			new MacOsTrustEngine(new DummyProcessRunner()),
+			new LinuxPkiEngine(new DummyProcessRunner(), NoOpFileOwnershipRestorer.Instance, fakeRoot),
+			platformOverride: "linux",
+			linuxBundlePathOverride: extractedPem);
+
+		var goAdapter = OsInheritedRuntimeAdapter.CreateStandardSet(checker, new FakeLocator("go"))
+			.Single(static a => a.Id == OsInheritedRuntimeAdapter.GoId);
+		var inst = Assert.Single(goAdapter.Detect(TargetScope.All));
+
+		// Even on p11-kit Linux, Go reads the extracted flat PEM bundle -> MUST report PartiallyProtected (NOT Inherited!)
+		var verify = goAdapter.Verify(inst, desired);
+		Assert.Equal(VerifyStatus.PartiallyProtected, verify.Status);
+		Assert.Equal([cross.Sha256], verify.UnsupportedSha256);
+	}
+
 	public void Dispose() {
 		if (Directory.Exists(_tempRoot)) {
 			Directory.Delete(_tempRoot, recursive: true);

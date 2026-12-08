@@ -101,6 +101,71 @@ public sealed class Phase3CliIntegrationTests : IDisposable {
 		Assert.False(File.Exists(usrPaths.ManagedBundleFile));
 	}
 
+	[Fact]
+	public void ElevatedApplyAllThenRestoreAllRestoresBothSystemAndUserScopeTargetsFromSystemLedger() {
+		var cnRoot = EphemeralCertFactory.CreateRootCa("CN=Elevated CN Root, O=CFCA, C=CN");
+		var legitRoot = EphemeralCertFactory.CreateRootCa("CN=Elevated Legit Root, O=ISRG, C=US");
+		var catalogDir = EphemeralCertFactory.WriteValidCatalogDirectory(
+			Path.Combine(_tempRoot, "cat-elev"),
+			serial: 11,
+			[(EphemeralCertFactory.CreateEntry("e-cn", "Elevated CN Root", "CFCA", cnRoot, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High), cnRoot)],
+			[cnRoot, legitRoot]);
+
+		var fakeHome = Path.Combine(_tempRoot, "home", "adminuser");
+		var userJdkCacerts = Path.Combine(fakeHome, ".jdks", "jdk-21", "lib", "security", "cacerts");
+		Directory.CreateDirectory(Path.GetDirectoryName(userJdkCacerts)!);
+		File.WriteAllBytes(
+			userJdkCacerts,
+			new JksKeyStore(trustedCerts: [
+				new JksTrustedCertEntry("cfca-root", 1700000000000L, "X.509", cnRoot.RawDer),
+				new JksTrustedCertEntry("isrg-root", 1700000001000L, "X.509", legitRoot.RawDer)
+			]).Serialize());
+
+		var sysPaths = BuildPaths(Path.Combine(_tempRoot, "elev-sys"));
+		var usrPaths = BuildPaths(Path.Combine(_tempRoot, "elev-usr"));
+		var bundleCtx = new RuntimeBundleContext(sysPaths.ManagedBundleFile, usrPaths.ManagedBundleFile);
+		var envStore = new InMemoryEnvironmentStore();
+		var envEngine = new EnvVarEngine(envStore);
+		var bundleEngine = new CaBundleEngine(NoOpFileOwnershipRestorer.Instance);
+		var jvmEngine = new JvmCacertsEngine(new DummyProcessRunner(), NoOpFileOwnershipRestorer.Instance);
+		var jvmAdapter = new JvmAdapter(jvmEngine, [Path.Combine(fakeHome, ".jdks")], fakeHome);
+		var pythonAdapter = new PythonAdapter(envEngine, bundleEngine, bundleCtx, new FakeLocator("python3"));
+
+		var priv = new AlwaysElevatedChecker();
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+		var orchestrator = new RevocationOrchestrator([jvmAdapter, pythonAdapter], priv, backup, platformKeyOverride: "windows");
+		var services = new AppServices(
+			orchestrator,
+			new ConfigStore(NoOpFileOwnershipRestorer.Instance),
+			new StateLedgerStore(NoOpFileOwnershipRestorer.Instance),
+			bundleEngine,
+			new DummyScheduleEngine(),
+			priv,
+			static (_, _) => throw new NotSupportedException(),
+			sysPaths,
+			usrPaths,
+			Path.Combine(_tempRoot, "bin-cat2"),
+			"windows",
+			NoOpFileOwnershipRestorer.Instance,
+			RuntimeBundleContext: bundleCtx);
+
+		var runner = new CommandRunner(services, new StringWriter(), new StringWriter(), isNonInteractive: true);
+
+		// Elevated apply (default scope = All) stores BOTH User-scope JDK and System-scope Python into SystemPaths.StateFile!
+		Assert.Equal(ExitCodes.Ok, runner.RunApply(new ApplyCommandOptions { CatalogPath = catalogDir, Yes = true }));
+		Assert.Single(jvmEngine.ListTrustedCerts(userJdkCacerts));
+		Assert.Equal(sysPaths.ManagedBundleFile, envEngine.GetEffectiveValue("REQUESTS_CA_BUNDLE", TargetScope.System));
+
+		// Elevated restore (default scope = All) MUST restore BOTH System-scope Python AND User-scope JDK from SystemPaths.StateFile!
+		Assert.Equal(ExitCodes.Ok, runner.RunRestore(new RestoreCommandOptions()));
+		Assert.Equal(2, jvmEngine.ListTrustedCerts(userJdkCacerts).Count);
+		Assert.Null(envEngine.GetEffectiveValue("REQUESTS_CA_BUNDLE", TargetScope.System));
+	}
+
+	private sealed class AlwaysElevatedChecker : IPrivilegeChecker {
+		public bool IsElevated() => true;
+	}
+
 	private static ScopedPaths BuildPaths(string root) =>
 		new(
 			ConfigFile: Path.Combine(root, "config.json"),

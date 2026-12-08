@@ -97,11 +97,22 @@ public sealed class MutatingRuntimeAdaptersTests : IDisposable {
 		var optsAfter = envEngine.GetEffectiveValue("NODE_OPTIONS", TargetScope.User);
 		Assert.Contains("--max-old-space-size=4096", optsAfter ?? "", StringComparison.Ordinal);
 		Assert.Contains("--use-openssl-ca", optsAfter ?? "", StringComparison.Ordinal);
+		// C1: conflicting --use-system-ca MUST be removed so node.exe does not crash on startup!
+		Assert.DoesNotContain("--use-system-ca", optsAfter ?? "", StringComparison.Ordinal);
 		Assert.Equal(VerifyStatus.PartiallyProtected, adapter.Verify(inst, desired).Status);
 
-		adapter.Restore(inst, new AdapterLedgerEntry(adapter.Id, inst.InstanceId, apply.AddedSha256, [], TargetScope.User), backup, Path.Combine(_tempRoot, "base-node"), false, false);
+		// C1: if conflicting flags somehow coexist, Verify must report Drifted (never PartiallyProtected!)
+		envStore.SetValue("NODE_OPTIONS", "--use-system-ca --use-openssl-ca", TargetScope.User);
+		var conflictVerify = adapter.Verify(inst, desired);
+		Assert.Equal(VerifyStatus.Drifted, conflictVerify.Status);
+		Assert.Contains("Conflicting", conflictVerify.Reason ?? "", StringComparison.Ordinal);
+
+		// Restore puts back archived --use-system-ca and removes --use-openssl-ca while keeping --max-old-space-size=4096!
+		envStore.SetValue("NODE_OPTIONS", optsAfter!, TargetScope.User);
+		adapter.Restore(inst, new AdapterLedgerEntry(adapter.Id, inst.InstanceId, apply.AddedSha256, apply.ArchivedCerts, TargetScope.User), backup, Path.Combine(_tempRoot, "base-node"), false, false);
 		var optsRestored = envEngine.GetEffectiveValue("NODE_OPTIONS", TargetScope.User);
 		Assert.Contains("--max-old-space-size=4096", optsRestored ?? "", StringComparison.Ordinal);
+		Assert.Contains("--use-system-ca", optsRestored ?? "", StringComparison.Ordinal);
 		Assert.DoesNotContain("--use-openssl-ca", optsRestored ?? "", StringComparison.Ordinal);
 		Assert.Null(envEngine.GetEffectiveValue("SSL_CERT_FILE", TargetScope.User));
 	}

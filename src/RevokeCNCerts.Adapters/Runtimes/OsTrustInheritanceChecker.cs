@@ -21,8 +21,10 @@ public sealed class OsTrustInheritanceChecker(
 	WindowsStoreEngine? windowsStoreEngine,
 	MacOsTrustEngine macOsTrustEngine,
 	LinuxPkiEngine linuxPkiEngine,
-	string? platformOverride = null) {
+	string? platformOverride = null,
+	string? linuxBundlePathOverride = null) {
 	private readonly string _platform = platformOverride ?? PathLayout.GetCurrentPlatformKey();
+	private readonly LinuxPkiEngine _linuxPkiEngine = linuxPkiEngine;
 
 	public string Platform => _platform;
 
@@ -56,14 +58,11 @@ public sealed class OsTrustInheritanceChecker(
 			return SplitCoverage(TrustStoreModel.ExplicitDistrust, tlsDesired, blocked, []);
 		}
 
-		var kind = linuxPkiEngine.DetectDistroTrustKind();
-		if (kind is LinuxDistroTrustKind.P11KitArch or LinuxDistroTrustKind.P11KitRedHat or LinuxDistroTrustKind.P11KitOpenSuse) {
-			var blocked = new HashSet<string>(linuxPkiEngine.ListP11KitBlockedSha256(kind), StringComparer.OrdinalIgnoreCase);
-			return SplitCoverage(TrustStoreModel.ExplicitDistrust, tlsDesired, blocked, []);
-		}
-
-		// Debian/Ubuntu, NixOS, or unknown Linux: inspect active system PEM bundle(s).
-		return EvaluateLinuxSystemPemBundle(tlsDesired);
+		// On Linux (including p11-kit distros like Arch/Fedora/RHEL/openSUSE), language runtimes (.NET/Go/Rust/Deno/Haskell/OpenSSL)
+		// read the extracted flat PEM bundle rather than loading p11-kit-trust.so via PKCS#11.
+		// Inspect the actual extracted PEM bundle as PositiveTrustOnly so uncovered intermediate/cross-signed CAs are NEVER misreported as Protected/Inherited!
+		_ = _linuxPkiEngine;
+		return EvaluateLinuxSystemPemBundle(tlsDesired, linuxBundlePathOverride);
 	}
 
 	public static OsTrustCoverage EvaluateLinuxSystemPemBundle(IReadOnlyList<LoadedCertEntry> tlsDesired, string? bundlePathOverride = null) {
@@ -78,7 +77,16 @@ public sealed class OsTrustInheritanceChecker(
 		}
 
 		var desiredSet = new HashSet<string>(applicable.Select(static x => x.Metadata.Sha256), StringComparer.OrdinalIgnoreCase);
-		var stillPresent = new HashSet<string>(CaBundleEngine.FindPresentRevokedRoots(bundlePath, desiredSet), StringComparer.OrdinalIgnoreCase);
+		var inspection = CaBundleEngine.InspectBundle(bundlePath, desiredSet);
+		if (!inspection.IsValid) {
+			return new OsTrustCoverage(
+				TrustStoreModel.PositiveTrustOnly,
+				[],
+				[.. applicable.Select(static x => x.Metadata.Sha256)],
+				[.. unsupported.Select(static x => x.Metadata.Sha256)]);
+		}
+
+		var stillPresent = new HashSet<string>(inspection.PresentRevokedSha256, StringComparer.OrdinalIgnoreCase);
 		var covered = new List<string>();
 		var missing = new List<string>();
 		foreach (var item in applicable) {

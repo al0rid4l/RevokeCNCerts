@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Security.Cryptography;
 
 using RevokeCNCerts.Core.Catalog;
@@ -146,6 +147,14 @@ public sealed class RevocationOrchestrator(
 				hasFailures = true;
 				results.Add(new ApplyResult(instance, false, [], [], [], ErrorMessage: ex.Message));
 			}
+			catch (Win32Exception ex) {
+				hasFailures = true;
+				results.Add(new ApplyResult(instance, false, [], [], [], ErrorMessage: ex.Message));
+			}
+			catch (FormatException ex) {
+				hasFailures = true;
+				results.Add(new ApplyResult(instance, false, [], [], [], ErrorMessage: ex.Message));
+			}
 		}
 
 		var updatedLedger = new OwnedLedger(
@@ -180,7 +189,21 @@ public sealed class RevocationOrchestrator(
 			}
 
 			foreach (var instance in instances) {
-				results.Add(adapter.Verify(instance, desired));
+				try {
+					results.Add(adapter.Verify(instance, desired));
+				}
+				catch (AdapterOperationException ex) {
+					results.Add(new VerifyResult(instance, VerifyStatus.Unsupported, [], [], [], Reason: ex.Message));
+				}
+				catch (IOException ex) {
+					results.Add(new VerifyResult(instance, VerifyStatus.Unsupported, [], [], [], Reason: ex.Message));
+				}
+				catch (UnauthorizedAccessException ex) {
+					results.Add(new VerifyResult(instance, VerifyStatus.Unsupported, [], [], [], Reason: ex.Message));
+				}
+				catch (CryptographicException ex) {
+					results.Add(new VerifyResult(instance, VerifyStatus.Unsupported, [], [], [], Reason: ex.Message));
+				}
 			}
 		}
 
@@ -254,6 +277,12 @@ public sealed class RevocationOrchestrator(
 				errors.Add(ex.Message);
 			}
 			catch (CryptographicException ex) {
+				errors.Add(ex.Message);
+			}
+			catch (Win32Exception ex) {
+				errors.Add(ex.Message);
+			}
+			catch (FormatException ex) {
 				errors.Add(ex.Message);
 			}
 		}

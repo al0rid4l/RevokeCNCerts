@@ -165,11 +165,11 @@ public sealed class OsInheritedRuntimeAdapter(
 				"Applies only to Rust binaries using native-tls or rustls-platform-verifier; statically compiled webpki-roots binaries are NOT covered."),
 			new(
 				CppNativeId,
-				"C / C++ (Dynamic OpenSSL / SChannel / SecureTransport)",
+				"C / C++ (Dynamic SChannel / SecureTransport / Linux OpenSSL)",
 				["openssl", "gcc", "clang", "cl"],
 				osTrustChecker,
 				executableLocator,
-				"Applies only to dynamically linked OS/OpenSSL TLS stacks; statically linked binaries with embedded roots are NOT covered.")
+				"Applies to SChannel (Windows), SecureTransport (macOS), and system OpenSSL (Linux). Note: standalone OpenSSL builds on Windows/macOS do not inherit OS Disallowed/deny unless SSL_CERT_FILE is set; statically linked binaries with embedded roots are NOT covered.")
 		];
 
 	private bool IsZigUnsupportedPlatform() =>

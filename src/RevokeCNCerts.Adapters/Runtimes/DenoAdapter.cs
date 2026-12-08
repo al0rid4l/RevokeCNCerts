@@ -1,3 +1,5 @@
+using System.Text;
+
 using RevokeCNCerts.Core.Catalog;
 using RevokeCNCerts.Core.Models;
 using RevokeCNCerts.Core.Orchestration;
@@ -13,6 +15,7 @@ public sealed class DenoAdapter(
 	public const string AdapterId = "runtime-deno";
 	private const string VarDenoCaStore = "DENO_TLS_CA_STORE";
 	private const string ExpectedValue = "system";
+	private const string ArchiveDenoKey = "env:DENO_TLS_CA_STORE";
 
 	public string Id => AdapterId;
 	public TargetCategory Category => TargetCategory.Runtime;
@@ -56,8 +59,20 @@ public sealed class DenoAdapter(
 		BaselineBackupManager baselineBackup,
 		string baselineDir,
 		AdapterLedgerEntry owned) {
-		envVarEngine.SetManagedVar(VarDenoCaStore, ExpectedValue, plan.Instance.Scope);
-		return new ApplyResult(plan.Instance, true, plan.ToAddSha256, plan.ToRemoveSha256, []);
+		var scope = plan.Instance.Scope;
+		var current = envVarEngine.GetScopeValue(VarDenoCaStore, scope);
+		if (string.Equals(current?.Trim(), ExpectedValue, StringComparison.OrdinalIgnoreCase)) {
+			return new ApplyResult(plan.Instance, true, [], [], []);
+		}
+
+		var archived = new List<ArchivedCert>();
+		if (!string.IsNullOrWhiteSpace(current)
+			&& !owned.ArchivedCerts.Any(static a => string.Equals(a.Alias, ArchiveDenoKey, StringComparison.Ordinal))) {
+			archived.Add(new ArchivedCert(ArchiveDenoKey, ArchiveDenoKey, Convert.ToBase64String(Encoding.UTF8.GetBytes(current))));
+		}
+
+		envVarEngine.SetManagedVar(VarDenoCaStore, ExpectedValue, scope);
+		return new ApplyResult(plan.Instance, true, plan.ToAddSha256, plan.ToRemoveSha256, archived);
 	}
 
 	public VerifyResult Verify(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired) {
@@ -112,6 +127,17 @@ public sealed class DenoAdapter(
 		bool rawBaseline,
 		bool force) {
 		var scope = owned.Scope ?? instance.Scope;
+		var prior = owned.ArchivedCerts.FirstOrDefault(static a => string.Equals(a.Alias, ArchiveDenoKey, StringComparison.Ordinal));
+		if (prior is not null && !string.IsNullOrEmpty(prior.Base64Der)) {
+			try {
+				envVarEngine.SetManagedVar(VarDenoCaStore, Encoding.UTF8.GetString(Convert.FromBase64String(prior.Base64Der)), scope);
+				return;
+			}
+			catch (FormatException) {
+				// Fall through to removal.
+			}
+		}
+
 		envVarEngine.RemoveManagedVarIfMatching(VarDenoCaStore, ExpectedValue, scope);
 	}
 }

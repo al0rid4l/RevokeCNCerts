@@ -298,7 +298,7 @@ internal sealed class CommandRunner(
 			var totalRestored = 0;
 			var allErrors = new List<string>();
 
-			if (scope is TargetScope.System or TargetScope.All) {
+			if (scope is TargetScope.System or TargetScope.All || services.PrivilegeChecker.IsElevated()) {
 				var sysLedger = StateLedgerStore.LoadOrEmpty(services.SystemPaths.StateFile);
 				var sysCfg = ConfigStore.LoadOrDefault(services.SystemPaths.ConfigFile);
 				var hadForcedChromium = sysCfg.ForceBrowserPolicy
@@ -307,8 +307,11 @@ internal sealed class CommandRunner(
 						&& e.OwnedSha256.Count > 0);
 				ApplyBrowserPolicySetting(hadForcedChromium);
 				if (sysLedger.Adapters.Count > 0) {
-					var sysSummary = services.Orchestrator.Restore(TargetScope.System, sysLedger, services.SystemPaths.BaselineDir, options.RawBaseline, options.Force);
-					services.StateLedgerStore.Save(services.SystemPaths.StateFile, sysSummary.UpdatedLedger, isUserScope: false);
+					var sysSummary = services.Orchestrator.Restore(scope, sysLedger, services.SystemPaths.BaselineDir, options.RawBaseline, options.Force);
+					if (sysSummary.RestoredAdapterKeys.Count > 0 || sysSummary.HasFailures) {
+						services.StateLedgerStore.Save(services.SystemPaths.StateFile, sysSummary.UpdatedLedger, isUserScope: false);
+					}
+
 					totalRestored += sysSummary.RestoredAdapterKeys.Count;
 					allErrors.AddRange(sysSummary.Errors);
 				}

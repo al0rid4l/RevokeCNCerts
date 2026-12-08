@@ -41,20 +41,25 @@ public sealed class DefaultRuntimeExecutableLocator : IRuntimeExecutableLocator 
 
 		var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
 		foreach (var part in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)) {
-			var trimmed = part.Trim();
+			var trimmed = part.Trim().Trim('"');
 			if (trimmed.Length > 0 && Directory.Exists(trimmed) && seen.Add(trimmed)) {
 				dirs.Add(trimmed);
 			}
 		}
 
 		var home = PathLayout.ResolveUserHome(PathLayout.DetectCurrentPlatform());
-		string[] extra = [
+		var extra = new List<string> {
 			Path.Combine(home, ".deno", "bin"),
 			Path.Combine(home, ".bun", "bin"),
 			Path.Combine(home, ".cargo", "bin"),
 			Path.Combine(home, ".ghcup", "bin"),
+			Path.Combine(home, ".local", "share", "mise", "shims"),
 			Path.Combine(home, ".local", "bin")
-		];
+		};
+		if (!OperatingSystem.IsWindows()) {
+			extra.Add("/opt/homebrew/bin");
+			extra.Add("/usr/local/bin");
+		}
 
 		foreach (var dir in extra) {
 			if (Directory.Exists(dir) && seen.Add(dir)) {
