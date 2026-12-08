@@ -1,0 +1,315 @@
+using System.Security.Cryptography;
+
+using RevokeCNCerts.Core.Catalog;
+using RevokeCNCerts.Core.Models;
+using RevokeCNCerts.Core.Storage;
+
+namespace RevokeCNCerts.Core.Orchestration;
+
+public sealed record PlanSummary(
+	int CatalogSerial,
+	string Platform,
+	TargetScope EffectiveScope,
+	int SelectedEntryCount,
+	IReadOnlyList<TargetPlan> Plans);
+
+public sealed record ApplySummary(
+	int CatalogSerial,
+	string Platform,
+	TargetScope EffectiveScope,
+	bool HasFailures,
+	IReadOnlyList<ApplyResult> Results,
+	OwnedLedger UpdatedLedger);
+
+public sealed record VerifySummary(
+	int CatalogSerial,
+	string Platform,
+	bool HasEverApplied,
+	int ExitCode,
+	IReadOnlyList<VerifyResult> Results);
+
+public sealed record RestoreSummary(
+	TargetScope Scope,
+	bool RawBaseline,
+	bool HasFailures,
+	IReadOnlyList<string> RestoredAdapterKeys,
+	IReadOnlyList<string> Errors,
+	OwnedLedger UpdatedLedger);
+
+public sealed class RevocationOrchestrator(
+	IReadOnlyList<ITargetAdapter> adapters,
+	IPrivilegeChecker privilegeChecker,
+	BaselineBackupManager baselineBackup,
+	string? platformKeyOverride = null,
+	Func<DateTimeOffset>? clock = null) {
+	private readonly string _platformKey = platformKeyOverride ?? PathLayout.GetCurrentPlatformKey();
+	private readonly Func<DateTimeOffset> _clock = clock ?? (static () => DateTimeOffset.UtcNow);
+
+	public PlanSummary Plan(
+		LoadedCatalog catalog,
+		DesiredPolicy policy,
+		AllowlistConfig allowlist,
+		TargetScope requestedScope,
+		OwnedLedger currentLedger,
+		IReadOnlySet<string>? targetFilter = null,
+		IReadOnlySet<string>? disabledAdapters = null) {
+		var desired = RevocationSelector.Select(catalog, policy, allowlist, _platformKey, _clock());
+		var plans = new List<TargetPlan>();
+
+		foreach (var adapter in FilterAdapters(targetFilter, disabledAdapters)) {
+			foreach (var instance in adapter.Detect(requestedScope)) {
+				var key = OwnedLedger.MakeKey(instance.AdapterId, instance.InstanceId);
+				var owned = currentLedger.Adapters.TryGetValue(key, out var existing)
+					? existing
+					: AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId);
+				plans.Add(adapter.Plan(instance, desired, owned));
+			}
+		}
+
+		return new PlanSummary(catalog.Index.Serial, _platformKey, requestedScope, desired.Count, plans);
+	}
+
+	public ApplySummary Apply(
+		LoadedCatalog catalog,
+		DesiredPolicy policy,
+		AllowlistConfig allowlist,
+		TargetScope requestedScope,
+		OwnedLedger currentLedger,
+		string baselineDir,
+		IReadOnlySet<string>? targetFilter = null,
+		IReadOnlySet<string>? disabledAdapters = null) {
+		var isElevated = privilegeChecker.IsElevated();
+		if (requestedScope == TargetScope.System && !isElevated) {
+			throw new ElevationRequiredException("Administrator / root privileges are required for --scope system.");
+		}
+
+		var desired = RevocationSelector.Select(catalog, policy, allowlist, _platformKey, _clock());
+		var entriesBySha = new Dictionary<string, LoadedCertEntry>(desired.Count, StringComparer.OrdinalIgnoreCase);
+		foreach (var item in desired) {
+			entriesBySha[item.Metadata.Sha256] = item;
+		}
+
+		var workItems = new List<(ITargetAdapter Adapter, TargetInstance Instance)>();
+		foreach (var adapter in FilterAdapters(targetFilter, disabledAdapters)) {
+			foreach (var instance in adapter.Detect(requestedScope)) {
+				if (adapter.Mode == TargetMode.Mutating && instance.Scope == TargetScope.System && !isElevated) {
+					throw new ElevationRequiredException(
+						$"Target '{instance.DisplayName}' requires elevated privileges. Re-run as Administrator/sudo or pass --scope user.");
+				}
+
+				workItems.Add((adapter, instance));
+			}
+		}
+
+		var updatedAdapters = new Dictionary<string, AdapterLedgerEntry>(currentLedger.Adapters, StringComparer.Ordinal);
+		var results = new List<ApplyResult>(workItems.Count);
+		var hasFailures = false;
+
+		foreach (var (adapter, instance) in workItems) {
+			if (adapter.Mode == TargetMode.VerifyOnly) {
+				results.Add(new ApplyResult(instance, true, [], [], [], Notes: "Verify-only target; no mutation required."));
+				continue;
+			}
+
+			var key = OwnedLedger.MakeKey(instance.AdapterId, instance.InstanceId);
+			var owned = updatedAdapters.TryGetValue(key, out var existing)
+				? existing
+				: AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId);
+
+			try {
+				var plan = adapter.Plan(instance, desired, owned);
+				var applyResult = adapter.Apply(plan, entriesBySha, baselineBackup, baselineDir, owned);
+				results.Add(applyResult);
+
+				if (applyResult.Succeeded) {
+					updatedAdapters[key] = MergeLedgerEntry(owned, applyResult);
+				}
+				else {
+					hasFailures = true;
+				}
+			}
+			catch (AdapterOperationException ex) {
+				hasFailures = true;
+				results.Add(new ApplyResult(instance, false, [], [], [], ErrorMessage: ex.Message));
+			}
+			catch (IOException ex) {
+				hasFailures = true;
+				results.Add(new ApplyResult(instance, false, [], [], [], ErrorMessage: ex.Message));
+			}
+			catch (UnauthorizedAccessException ex) {
+				hasFailures = true;
+				results.Add(new ApplyResult(instance, false, [], [], [], ErrorMessage: ex.Message));
+			}
+			catch (CryptographicException ex) {
+				hasFailures = true;
+				results.Add(new ApplyResult(instance, false, [], [], [], ErrorMessage: ex.Message));
+			}
+		}
+
+		var updatedLedger = new OwnedLedger(
+			SchemaVersion: currentLedger.SchemaVersion,
+			LastCatalogSerial: catalog.Index.Serial,
+			LastSyncAt: _clock(),
+			Adapters: updatedAdapters);
+
+		return new ApplySummary(catalog.Index.Serial, _platformKey, requestedScope, hasFailures, results, updatedLedger);
+	}
+
+	public VerifySummary Verify(
+		LoadedCatalog catalog,
+		DesiredPolicy policy,
+		AllowlistConfig allowlist,
+		bool hasEverApplied,
+		IReadOnlySet<string>? targetFilter = null,
+		IReadOnlySet<string>? disabledAdapters = null) {
+		var desired = RevocationSelector.Select(catalog, policy, allowlist, _platformKey, _clock());
+		var results = new List<VerifyResult>();
+
+		foreach (var adapter in FilterAdapters(targetFilter, disabledAdapters)) {
+			var instances = adapter.Detect(TargetScope.All);
+			if (instances.Count == 0) {
+				results.Add(new VerifyResult(
+					new TargetInstance(adapter.Id, "none", adapter.DisplayName, adapter.SupportedScope),
+					VerifyStatus.NotInstalled,
+					[],
+					[],
+					[]));
+				continue;
+			}
+
+			foreach (var instance in instances) {
+				results.Add(adapter.Verify(instance, desired));
+			}
+		}
+
+		var exitCode = results.Any(static r => r.Status == VerifyStatus.Drifted)
+			? ExitCodes.Drifted
+			: ExitCodes.Ok;
+
+		return new VerifySummary(catalog.Index.Serial, _platformKey, hasEverApplied, exitCode, results);
+	}
+
+	public RestoreSummary Restore(
+		TargetScope scope,
+		OwnedLedger currentLedger,
+		string baselineDir,
+		bool rawBaseline,
+		bool force) {
+		var isElevated = privilegeChecker.IsElevated();
+		if (scope == TargetScope.System && !isElevated) {
+			throw new ElevationRequiredException("Administrator / root privileges are required to restore system scope.");
+		}
+
+		var adapterMap = new Dictionary<string, ITargetAdapter>(StringComparer.Ordinal);
+		foreach (var adapter in adapters) {
+			adapterMap[adapter.Id] = adapter;
+		}
+
+		var remaining = new Dictionary<string, AdapterLedgerEntry>(currentLedger.Adapters, StringComparer.Ordinal);
+		var restoredKeys = new List<string>();
+		var errors = new List<string>();
+
+		foreach (var (key, entry) in currentLedger.Adapters) {
+			if (!adapterMap.TryGetValue(entry.AdapterId, out var adapter)) {
+				errors.Add($"No registered adapter found for ledger entry '{key}'.");
+				continue;
+			}
+
+			var detected = adapter.Detect(TargetScope.All);
+			var instance = detected.FirstOrDefault(i => string.Equals(i.InstanceId, entry.InstanceId, StringComparison.Ordinal))
+				?? new TargetInstance(entry.AdapterId, entry.InstanceId, adapter.DisplayName, adapter.SupportedScope);
+
+			if (scope != TargetScope.All && instance.Scope != scope) {
+				continue;
+			}
+
+			if (adapter.Mode == TargetMode.Mutating && instance.Scope == TargetScope.System && !isElevated) {
+				throw new ElevationRequiredException(
+					$"Restoring '{instance.DisplayName}' requires elevated privileges.");
+			}
+
+			try {
+				adapter.Restore(instance, entry, baselineBackup, baselineDir, rawBaseline, force);
+				remaining.Remove(key);
+				restoredKeys.Add(key);
+			}
+			catch (RestoreConflictException ex) {
+				errors.Add(ex.Message);
+			}
+			catch (AdapterOperationException ex) {
+				errors.Add(ex.Message);
+			}
+			catch (IOException ex) {
+				errors.Add(ex.Message);
+			}
+			catch (UnauthorizedAccessException ex) {
+				errors.Add(ex.Message);
+			}
+			catch (CryptographicException ex) {
+				errors.Add(ex.Message);
+			}
+		}
+
+		var updatedLedger = currentLedger with { Adapters = remaining };
+		return new RestoreSummary(scope, rawBaseline, errors.Count > 0, restoredKeys, errors, updatedLedger);
+	}
+
+	private IEnumerable<ITargetAdapter> FilterAdapters(
+		IReadOnlySet<string>? targetFilter,
+		IReadOnlySet<string>? disabledAdapters) {
+		foreach (var adapter in adapters) {
+			if (!SupportsPlatform(adapter, _platformKey)) {
+				continue;
+			}
+
+			if (disabledAdapters is not null && disabledAdapters.Contains(adapter.Id)) {
+				continue;
+			}
+
+			if (targetFilter is { Count: > 0 } && !targetFilter.Contains(adapter.Id)) {
+				continue;
+			}
+
+			yield return adapter;
+		}
+	}
+
+	private static bool SupportsPlatform(ITargetAdapter adapter, string platformKey) {
+		foreach (var p in adapter.SupportedPlatforms) {
+			if (string.Equals(p, "all", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(p, platformKey, StringComparison.OrdinalIgnoreCase)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static AdapterLedgerEntry MergeLedgerEntry(AdapterLedgerEntry previous, ApplyResult result) {
+		var ownedSet = new HashSet<string>(previous.OwnedSha256, StringComparer.OrdinalIgnoreCase);
+		foreach (var added in result.AddedSha256) {
+			ownedSet.Add(added);
+		}
+
+		foreach (var removed in result.RemovedSha256) {
+			ownedSet.Remove(removed);
+		}
+
+		var archivedBySha = new Dictionary<string, ArchivedCert>(StringComparer.OrdinalIgnoreCase);
+		foreach (var arch in previous.ArchivedCerts) {
+			archivedBySha[arch.Sha256] = arch;
+		}
+
+		foreach (var arch in result.ArchivedCerts) {
+			archivedBySha[arch.Sha256] = arch;
+		}
+
+		foreach (var removed in result.RemovedSha256) {
+			archivedBySha.Remove(removed);
+		}
+
+		var sortedOwned = ownedSet.OrderBy(static s => s, StringComparer.Ordinal).ToList();
+		var archivedList = archivedBySha.Values.ToList();
+		return new AdapterLedgerEntry(previous.AdapterId, previous.InstanceId, sortedOwned, archivedList);
+	}
+}

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 
 using RevokeCNCerts.Core.Models;
+using RevokeCNCerts.Core.Orchestration;
 
 namespace RevokeCNCerts.Core.Serialization;
 
@@ -34,4 +35,8 @@ namespace RevokeCNCerts.Core.Serialization;
 [JsonSerializable(typeof(OwnedLedger))]
 [JsonSerializable(typeof(BaselineFileRecord))]
 [JsonSerializable(typeof(BaselineManifest))]
+[JsonSerializable(typeof(PlanSummary))]
+[JsonSerializable(typeof(ApplySummary))]
+[JsonSerializable(typeof(VerifySummary))]
+[JsonSerializable(typeof(RestoreSummary))]
 public sealed partial class CoreJsonContext : JsonSerializerContext;
