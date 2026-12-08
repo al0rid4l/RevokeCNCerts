@@ -630,11 +630,17 @@ internal sealed class CommandRunner(
 		return (sysCfg, services.SystemPaths, unionAllowlist);
 	}
 
-	private LoadedCatalog ResolveCatalog(string? explicitPath, string? configCatalogPath) =>
-		CatalogLoader.ResolveHighestValidCatalog(
+	private LoadedCatalog ResolveCatalog(string? explicitPath, string? configCatalogPath) {
+		var catalog = CatalogLoader.ResolveHighestValidCatalog(
 			explicitPath,
 			configCatalogPath,
 			[services.SystemPaths.CatalogDir, services.UserPaths.CatalogDir, services.BinarySiblingCatalogDir]);
+		if (services.RuntimeBundleContext is not null) {
+			services.RuntimeBundleContext.ActiveBaseRootsPemPath = catalog.BaseRootsPemPath;
+		}
+
+		return catalog;
+	}
 
 	private static int TryGetCatalogSerial(string catalogDir) {
 		if (!Directory.Exists(catalogDir)) {

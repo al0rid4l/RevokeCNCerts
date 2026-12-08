@@ -32,7 +32,8 @@ public sealed class PythonAdapter(
 
 		var instanceScope = effectiveScope == TargetScope.User ? TargetScope.User : TargetScope.System;
 		var bundlePath = bundleContext.GetBundlePath(instanceScope);
-		return [new TargetInstance(Id, "python-env", DisplayName, instanceScope, bundlePath)];
+		var instId = instanceScope == TargetScope.User ? "python-env-user" : "python-env-system";
+		return [new TargetInstance(Id, instId, DisplayName, instanceScope, bundlePath)];
 	}
 
 	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) {

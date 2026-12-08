@@ -28,7 +28,8 @@ public sealed class DenoAdapter(
 		}
 
 		var instanceScope = effectiveScope == TargetScope.User ? TargetScope.User : TargetScope.System;
-		return [new TargetInstance(Id, "deno-env", DisplayName, instanceScope)];
+		var instId = instanceScope == TargetScope.User ? "deno-env-user" : "deno-env-system";
+		return [new TargetInstance(Id, instId, DisplayName, instanceScope)];
 	}
 
 	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) {

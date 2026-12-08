@@ -220,7 +220,9 @@ public sealed class RevocationOrchestrator(
 			var detected = new List<TargetInstance>();
 			detected.AddRange(adapter.Detect(TargetScope.System));
 			detected.AddRange(adapter.Detect(TargetScope.User));
-			var instance = detected.FirstOrDefault(i => string.Equals(i.InstanceId, entry.InstanceId, StringComparison.Ordinal))
+			var instance = detected.FirstOrDefault(i =>
+					string.Equals(i.InstanceId, entry.InstanceId, StringComparison.Ordinal)
+					&& (entry.Scope is null || i.Scope == entry.Scope))
 				?? new TargetInstance(entry.AdapterId, entry.InstanceId, adapter.DisplayName, entry.Scope ?? scope);
 
 			if (scope != TargetScope.All && instance.Scope != scope) {

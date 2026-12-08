@@ -33,7 +33,8 @@ public sealed class NodeJsAdapter(
 
 		var instanceScope = effectiveScope == TargetScope.User ? TargetScope.User : TargetScope.System;
 		var bundlePath = bundleContext.GetBundlePath(instanceScope);
-		return [new TargetInstance(Id, "nodejs-env", DisplayName, instanceScope, bundlePath)];
+		var instId = instanceScope == TargetScope.User ? "nodejs-env-user" : "nodejs-env-system";
+		return [new TargetInstance(Id, instId, DisplayName, instanceScope, bundlePath)];
 	}
 
 	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) {

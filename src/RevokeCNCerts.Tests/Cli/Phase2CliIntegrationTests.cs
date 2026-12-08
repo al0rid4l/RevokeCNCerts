@@ -1,5 +1,6 @@
 using RevokeCNCerts.Adapters;
 using RevokeCNCerts.Adapters.Browsers;
+using RevokeCNCerts.Adapters.Runtimes;
 using RevokeCNCerts.Cli.Commands;
 using RevokeCNCerts.Cli.Composition;
 using RevokeCNCerts.Core.Models;
@@ -7,6 +8,8 @@ using RevokeCNCerts.Core.Orchestration;
 using RevokeCNCerts.Core.Storage;
 using RevokeCNCerts.Engines.Bundle;
 using RevokeCNCerts.Engines.Darwin;
+using RevokeCNCerts.Engines.EnvVars;
+using RevokeCNCerts.Engines.Jvm;
 using RevokeCNCerts.Engines.Linux;
 using RevokeCNCerts.Engines.Nss;
 using RevokeCNCerts.Engines.Process;
@@ -32,6 +35,10 @@ public sealed class Phase2CliIntegrationTests : IDisposable {
 		var macEngine = new MacOsTrustEngine(new DummyProcessRunner());
 		var linuxEngine = new LinuxPkiEngine(new DummyProcessRunner(), NoOpFileOwnershipRestorer.Instance);
 		var nssEngine = new NssEngine(DefaultNssProfileLockChecker.Instance, NoOpFileOwnershipRestorer.Instance);
+		var jvmEngine = new JvmCacertsEngine(new DummyProcessRunner(), NoOpFileOwnershipRestorer.Instance);
+		var envEngine = new EnvVarEngine(new DummyEnvStore());
+		var caBundleEngine = new CaBundleEngine(NoOpFileOwnershipRestorer.Instance);
+		var bundleCtx = new RuntimeBundleContext("/sys/ca.pem", "/usr/ca.pem");
 		var policyOptions = new BrowserPolicyRuntimeOptions();
 
 		var all = AdapterRegistry.CreateAll(
@@ -40,6 +47,11 @@ public sealed class Phase2CliIntegrationTests : IDisposable {
 			macEngine,
 			linuxEngine,
 			nssEngine,
+			jvmEngine,
+			envEngine,
+			caBundleEngine,
+			bundleCtx,
+			DefaultRuntimeExecutableLocator.Instance,
 			NoOpFileOwnershipRestorer.Instance,
 			policyOptions);
 
@@ -52,6 +64,17 @@ public sealed class Phase2CliIntegrationTests : IDisposable {
 		Assert.Contains(ChromiumAdapter.AdapterId, ids);
 		Assert.Contains(SafariAdapter.AdapterId, ids);
 		Assert.Contains(LinuxUserNssAdapter.AdapterId, ids);
+		Assert.Contains(JvmAdapter.AdapterId, ids);
+		Assert.Contains(PythonAdapter.AdapterId, ids);
+		Assert.Contains(NodeJsAdapter.AdapterId, ids);
+		Assert.Contains(DenoAdapter.AdapterId, ids);
+		Assert.Contains(BunAdapter.AdapterId, ids);
+		Assert.Contains(OsInheritedRuntimeAdapter.DotNetId, ids);
+		Assert.Contains(OsInheritedRuntimeAdapter.GoId, ids);
+		Assert.Contains(OsInheritedRuntimeAdapter.HaskellId, ids);
+		Assert.Contains(OsInheritedRuntimeAdapter.ZigId, ids);
+		Assert.Contains(OsInheritedRuntimeAdapter.RustNativeId, ids);
+		Assert.Contains(OsInheritedRuntimeAdapter.CppNativeId, ids);
 	}
 
 	[Fact]
@@ -162,6 +185,12 @@ public sealed class Phase2CliIntegrationTests : IDisposable {
 
 	private sealed class DummyProcessRunner : IProcessRunner {
 		public ProcessResult Run(string fileName, IReadOnlyList<string> args, string? workingDir = null) => new(0, "", "");
+	}
+
+	private sealed class DummyEnvStore : IEnvironmentStore {
+		public string? GetValue(string name, TargetScope scope) => null;
+		public void SetValue(string name, string value, TargetScope scope) { }
+		public void RemoveValue(string name, TargetScope scope) { }
 	}
 
 	private sealed class DummyScheduleEngine : IScheduleEngine {

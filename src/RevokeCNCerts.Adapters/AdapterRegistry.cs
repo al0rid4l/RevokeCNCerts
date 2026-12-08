@@ -1,8 +1,12 @@
 using RevokeCNCerts.Adapters.Browsers;
 using RevokeCNCerts.Adapters.Os;
+using RevokeCNCerts.Adapters.Runtimes;
 using RevokeCNCerts.Core.Orchestration;
 using RevokeCNCerts.Core.Storage;
+using RevokeCNCerts.Engines.Bundle;
 using RevokeCNCerts.Engines.Darwin;
+using RevokeCNCerts.Engines.EnvVars;
+using RevokeCNCerts.Engines.Jvm;
 using RevokeCNCerts.Engines.Linux;
 using RevokeCNCerts.Engines.Nss;
 using RevokeCNCerts.Engines.Windows;
@@ -16,9 +20,16 @@ public static class AdapterRegistry {
 		MacOsTrustEngine macOsEngine,
 		LinuxPkiEngine linuxPkiEngine,
 		NssEngine nssEngine,
+		JvmCacertsEngine jvmEngine,
+		EnvVarEngine envVarEngine,
+		CaBundleEngine caBundleEngine,
+		RuntimeBundleContext runtimeBundleContext,
+		IRuntimeExecutableLocator executableLocator,
 		IFileOwnershipRestorer ownershipRestorer,
 		BrowserPolicyRuntimeOptions browserPolicyOptions) {
-		var list = new List<ITargetAdapter>(8);
+		var list = new List<ITargetAdapter>(20);
+
+		// Phase 1: Operating Systems
 		if (windowsEngine is not null) {
 			list.Add(new WindowsOsAdapter(windowsEngine));
 		}
@@ -26,10 +37,24 @@ public static class AdapterRegistry {
 		list.Add(new MacOsOsAdapter(macOsEngine));
 		list.Add(new LinuxOsAdapter(linuxPkiEngine));
 		list.Add(new NixOsAdapter(ownershipRestorer));
+
+		// Phase 2: Browsers
 		list.Add(new FirefoxAdapter(nssEngine));
 		list.Add(new ChromiumAdapter(windowsEngine, windowsChromiumPolicyStore, macOsEngine, runtimeOptions: browserPolicyOptions));
 		list.Add(new SafariAdapter(macOsEngine));
 		list.Add(new LinuxUserNssAdapter(nssEngine));
+
+		// Phase 3: Language Runtimes
+		var osTrustChecker = new OsTrustInheritanceChecker(windowsEngine, macOsEngine, linuxPkiEngine);
+		list.Add(new JvmAdapter(jvmEngine));
+		list.Add(new PythonAdapter(envVarEngine, caBundleEngine, runtimeBundleContext, executableLocator));
+		list.Add(new NodeJsAdapter(envVarEngine, caBundleEngine, runtimeBundleContext, executableLocator));
+		list.Add(new DenoAdapter(envVarEngine, osTrustChecker, executableLocator));
+		list.Add(new BunAdapter(runtimeBundleContext, executableLocator));
+		foreach (var inheritedRuntime in OsInheritedRuntimeAdapter.CreateStandardSet(osTrustChecker, executableLocator)) {
+			list.Add(inheritedRuntime);
+		}
+
 		return list;
 	}
 }
