@@ -15,16 +15,20 @@ dotnet tools/GenerateSigningKey.cs -- \
 
 Keep `signing-private.pem` offline / in GitHub Actions secret storage; configure `catalog_public_key_pem` in `config.json` for self-hosted mirrors or register official keys in `CatalogSignatureVerifier.BuiltInOfficialPublicKeys`.
 
-## 2. Build a Signed Catalog from Full Mozilla CCADB Records
+## 2. Build a Signed Catalog from Mozilla CCADB PEM CSV Reports
 
-Download Mozilla's full CCADB CSV (`AllCertificateRecordsCSVFormatv2`):
-- `https://ccadb.my.salesforce-sites.com/ccadb/AllCertificateRecordsCSVFormatv2`
+Download Mozilla's live CCADB PEM CSV reports (pass `--ccadb-csv` repeatedly):
+- Included Roots: `https://ccadb.my.salesforce-sites.com/mozilla/IncludedCACertificateReportPEMCSV`
+- Removed Roots: `https://ccadb.my.salesforce-sites.com/mozilla/RemovedCACertificateReportPEMCSV`
+- Disclosed Intermediates & Cross-Signed CAs: `https://ccadb.my.salesforce-sites.com/mozilla/PublicAllIntermediateCertsWithPEMCSV`
 
 Run `BuildCatalog.cs` (or `./tools/BuildCatalog.cs` directly on Unix via shebang):
 
 ```bash
 dotnet tools/BuildCatalog.cs -- \
-  --ccadb-csv ./AllCertificateRecordsCSVFormatv2.csv \
+  --ccadb-csv ./included-roots.csv \
+  --ccadb-csv ./removed-roots.csv \
+  --ccadb-csv ./intermediates.csv \
   --serial 1 \
   --version 2026.12.09 \
   --key-id official-2026-primary \

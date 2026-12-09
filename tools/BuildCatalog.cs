@@ -16,7 +16,7 @@ using RevokeCNCerts.Core.Crypto;
 using RevokeCNCerts.Core.Models;
 using RevokeCNCerts.Core.Serialization;
 
-string? ccadbCsv = null;
+var ccadbCsvFiles = new List<string>();
 string? baseRootsFile = null;
 string? manualEntriesFile = null;
 int? serial = null;
@@ -28,7 +28,7 @@ string? outputDir = null;
 for (var i = 0; i < args.Length; i++) {
 	switch (args[i]) {
 		case "--ccadb-csv" when i + 1 < args.Length:
-			ccadbCsv = args[++i];
+			ccadbCsvFiles.Add(args[++i]);
 			break;
 		case "--base-roots" when i + 1 < args.Length:
 			baseRootsFile = args[++i];
@@ -75,7 +75,7 @@ if (string.IsNullOrWhiteSpace(outputDir)) {
 	return 1;
 }
 
-if (string.IsNullOrWhiteSpace(ccadbCsv) && string.IsNullOrWhiteSpace(manualEntriesFile)) {
+if (ccadbCsvFiles.Count == 0 && string.IsNullOrWhiteSpace(manualEntriesFile)) {
 	Console.Error.WriteLine("Provide at least one of --ccadb-csv or --manual-entries.");
 	return 1;
 }
@@ -90,26 +90,24 @@ foreach (var oldPem in Directory.EnumerateFiles(certsDir, "*.pem")) {
 	File.Delete(oldPem);
 }
 
-var ccadbRows = new List<(Dictionary<string, string> Row, ParsedCcadbCert Parsed)>();
-var csvFieldNames = new HashSet<string>(StringComparer.Ordinal);
-if (!string.IsNullOrWhiteSpace(ccadbCsv)) {
-	var (headers, rows) = Rfc4180CsvReader.ReadFile(ccadbCsv);
-	foreach (var h in headers) {
-		csvFieldNames.Add(h);
-	}
+var ccadbRows = new List<(Dictionary<string, string> Row, ParsedCcadbCert Parsed, bool HasMozCol, bool HasBitsCol, bool IsRemovedOrIntermCsv)>();
+foreach (var csvPath in ccadbCsvFiles) {
+	var (headers, rows) = Rfc4180CsvReader.ReadFile(csvPath);
+	var headerSet = new HashSet<string>(headers, StringComparer.Ordinal);
+	var hasMozCol = headerSet.Contains("Mozilla Status");
+	var hasBitsCol = headerSet.Contains("Trust Bits") || headerSet.Contains("Trust Bits for Root Cert");
+	var isRemovedOrIntermCsv = headerSet.Contains("NSS Release When Removed")
+		|| headerSet.Contains("Removal Bug No. or Date")
+		|| headerSet.Contains("Parent Name");
 
 	foreach (var row in rows) {
-		var rawPem = CcadbRules.GetField(row, "PEM Info");
-		if (rawPem.Length == 0) {
-			rawPem = CcadbRules.GetField(row, "PEM");
-		}
-
+		var rawPem = CcadbRules.FirstNonEmpty(row, "PEM Info", "PEM");
 		var pem = CcadbRules.ExtractPemBlock(rawPem);
 		if (pem is null) {
 			continue;
 		}
 
-		ccadbRows.Add((row, CcadbRules.ParseCertificate(pem)));
+		ccadbRows.Add((row, CcadbRules.ParseCertificate(pem), hasMozCol, hasBitsCol, isRemovedOrIntermCsv));
 	}
 }
 
@@ -117,9 +115,9 @@ var matchedBySha = new Dictionary<string, (CertEntry Entry, ParsedCcadbCert Pars
 var spkiToRegionOrg = new Dictionary<string, (CertRegion Region, string Org, bool IsRoot)>(StringComparer.OrdinalIgnoreCase);
 
 // Pass 1: Match by Subject Country (ASN.1 DER) + CA Owner (strictly excluding Taiwan C=TW).
-foreach (var (row, parsed) in ccadbRows) {
-	var owner = CcadbRules.GetField(row, "CA Owner");
-	var name = CcadbRules.GetField(row, "Certificate Name");
+foreach (var (row, parsed, _, _, _) in ccadbRows) {
+	var owner = CcadbRules.FirstNonEmpty(row, "CA Owner", "Owner", "Certificate Issuer Organization");
+	var name = CcadbRules.FirstNonEmpty(row, "Certificate Name", "Common Name or Certificate Name", "Root Certificate Name", "Certificate Subject Common Name");
 	if (name.Length == 0) {
 		name = parsed.Cert.Subject.Length > 0 ? parsed.Cert.Subject : parsed.Cert.Sha256[..12];
 	}
@@ -169,13 +167,13 @@ foreach (var (row, parsed) in ccadbRows) {
 }
 
 // Pass 2: Correlate cross-signed certificates sharing the same spki_sha256.
-foreach (var (row, parsed) in ccadbRows) {
+foreach (var (row, parsed, _, _, _) in ccadbRows) {
 	if (matchedBySha.ContainsKey(parsed.Cert.Sha256)) {
 		continue;
 	}
 
-	var owner = CcadbRules.GetField(row, "CA Owner");
-	var name = CcadbRules.GetField(row, "Certificate Name");
+	var owner = CcadbRules.FirstNonEmpty(row, "CA Owner", "Owner", "Certificate Issuer Organization");
+	var name = CcadbRules.FirstNonEmpty(row, "Certificate Name", "Common Name or Certificate Name", "Root Certificate Name", "Certificate Subject Common Name");
 	if (name.Length == 0) {
 		name = parsed.Cert.Subject.Length > 0 ? parsed.Cert.Subject : parsed.Cert.Sha256[..12];
 	}
@@ -280,13 +278,12 @@ if (!string.IsNullOrWhiteSpace(baseRootsFile)) {
 	File.WriteAllBytes(baseRootsPath, File.ReadAllBytes(baseRootsFile));
 }
 else {
-	var hasMozCol = csvFieldNames.Contains("Mozilla Status");
-	var hasBitsCol = csvFieldNames.Contains("Trust Bits") || csvFieldNames.Contains("Trust Bits for Root Cert");
 	var nowUtc = DateTimeOffset.UtcNow;
 	var seenRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 	var rootPems = new List<string>();
-	foreach (var (row, parsed) in ccadbRows) {
-		if (CcadbRules.IsEligibleBaseRoot(row, parsed, hasMozCol, hasBitsCol, nowUtc) && seenRoots.Add(parsed.Cert.Sha256)) {
+	foreach (var (row, parsed, hasMozCol, hasBitsCol, isRemovedOrIntermCsv) in ccadbRows) {
+		if (CcadbRules.IsEligibleBaseRoot(row, parsed, hasMozCol, hasBitsCol, isRemovedOrIntermCsv, nowUtc)
+			&& seenRoots.Add(parsed.Cert.Sha256)) {
 			rootPems.Add(parsed.Pem);
 		}
 	}

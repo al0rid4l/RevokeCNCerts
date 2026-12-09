@@ -51,15 +51,21 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
-      - name: Download Latest Mozilla CCADB Full CSV
+      - name: Download Latest Mozilla CCADB PEM CSV Reports
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p ./catalog-work
           curl -fsSL --retry 3 --retry-delay 5 \
-            "https://ccadb.my.salesforce-sites.com/ccadb/AllCertificateRecordsCSVFormatv2" \
-            -o ./catalog-work/AllCertificateRecordsCSVFormatv2.csv
-          ls -lh ./catalog-work/AllCertificateRecordsCSVFormatv2.csv
+            "https://ccadb.my.salesforce-sites.com/mozilla/IncludedCACertificateReportPEMCSV" \
+            -o ./catalog-work/included-roots.csv
+          curl -fsSL --retry 3 --retry-delay 5 \
+            "https://ccadb.my.salesforce-sites.com/mozilla/RemovedCACertificateReportPEMCSV" \
+            -o ./catalog-work/removed-roots.csv
+          curl -fsSL --retry 3 --retry-delay 5 \
+            "https://ccadb.my.salesforce-sites.com/mozilla/PublicAllIntermediateCertsWithPEMCSV" \
+            -o ./catalog-work/intermediates.csv
+          ls -lh ./catalog-work/*.csv
 
       - name: Resolve Next Monotonic Catalog Serial
         id: serial
@@ -114,7 +120,9 @@ jobs:
           set -euo pipefail
           BUILD_ARGS=(
             tools/BuildCatalog.cs --
-            --ccadb-csv ./catalog-work/AllCertificateRecordsCSVFormatv2.csv
+            --ccadb-csv ./catalog-work/included-roots.csv
+            --ccadb-csv ./catalog-work/removed-roots.csv
+            --ccadb-csv ./catalog-work/intermediates.csv
             --serial "$NEXT_SERIAL"
             --version "$(date -u +%Y.%m.%d)"
             --key-id "$KEY_ID"

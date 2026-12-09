@@ -371,16 +371,20 @@ dotnet tools/GenerateSigningKey.cs -- \
 | `--public-out <path>` | 是 | 输出 SubjectPublicKeyInfo 格式的公钥 PEM 文件（用于写入自建源 `config.json` 的 `catalog_public_key_pem` 或注册到官方公钥表） |
 | `-h`, `--help` | 否 | 显示帮助信息 |
 
-### 2. 从 Mozilla CCADB CSV 构建签名目录（`tools/BuildCatalog.cs`）
+### 2. 从 Mozilla CCADB PEM CSV 构建签名目录（`tools/BuildCatalog.cs`）
 
-先下载 Mozilla 全量 CCADB 记录（`AllCertificateRecordsCSVFormatv2`）：
-- `https://ccadb.my.salesforce-sites.com/ccadb/AllCertificateRecordsCSVFormatv2`
+先下载 Mozilla 官方 CCADB PEM CSV 报告（`--ccadb-csv` 支持重复传入）：
+- 活跃受信任根证书：`https://ccadb.my.salesforce-sites.com/mozilla/IncludedCACertificateReportPEMCSV`
+- 已移除/历史恶意根证书：`https://ccadb.my.salesforce-sites.com/mozilla/RemovedCACertificateReportPEMCSV`
+- 已披露中间与交叉签名 CA：`https://ccadb.my.salesforce-sites.com/mozilla/PublicAllIntermediateCertsWithPEMCSV`
 
 然后运行 `BuildCatalog.cs`（自动通过 `#:project` 复用 `RevokeCNCerts.Core` 并通过 `#:include` 引入 `tools/CcadbRules.cs`）：
 
 ```bash
 dotnet tools/BuildCatalog.cs -- \
-  --ccadb-csv ./AllCertificateRecordsCSVFormatv2.csv \
+  --ccadb-csv ./included-roots.csv \
+  --ccadb-csv ./removed-roots.csv \
+  --ccadb-csv ./intermediates.csv \
   --serial 1 \
   --version 2026.12.09 \
   --key-id official-2026-primary \

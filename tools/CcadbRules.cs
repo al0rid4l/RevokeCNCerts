@@ -203,7 +203,12 @@ internal static class CcadbRules {
 		ParsedCcadbCert parsed,
 		bool hasMozillaStatusCol,
 		bool hasTrustBitsCol,
+		bool isRemovedOrIntermediateCsv,
 		DateTimeOffset nowUtc) {
+		if (isRemovedOrIntermediateCsv) {
+			return false;
+		}
+
 		var recType = GetField(row, "Certificate Record Type").ToLowerInvariant();
 		var revStatus = GetField(row, "Revocation Status").ToLowerInvariant();
 		var isRevoked = revStatus is "revoked" or "parent cert revoked";
@@ -215,6 +220,11 @@ internal static class CcadbRules {
 			return false;
 		}
 
+		if (GetField(row, "NSS Release When Removed").Length > 0
+			|| GetField(row, "Firefox Release When Removed").Length > 0) {
+			return false;
+		}
+
 		if (hasMozillaStatusCol) {
 			var mozStatus = GetField(row, "Mozilla Status").ToLowerInvariant();
 			if (!string.Equals(mozStatus, "included", StringComparison.Ordinal)) {
@@ -223,17 +233,24 @@ internal static class CcadbRules {
 		}
 
 		if (hasTrustBitsCol) {
-			var bits = GetField(row, "Trust Bits");
-			if (bits.Length == 0) {
-				bits = GetField(row, "Trust Bits for Root Cert");
-			}
-
+			var bits = FirstNonEmpty(row, "Trust Bits", "Trust Bits for Root Cert");
 			if (!bits.Contains("websites", StringComparison.OrdinalIgnoreCase)) {
 				return false;
 			}
 		}
 
 		return true;
+	}
+
+	public static string FirstNonEmpty(IReadOnlyDictionary<string, string> row, params string[] keys) {
+		foreach (var key in keys) {
+			var val = GetField(row, key);
+			if (val.Length > 0) {
+				return val;
+			}
+		}
+
+		return string.Empty;
 	}
 
 	public static string GetField(IReadOnlyDictionary<string, string> row, string key) =>
