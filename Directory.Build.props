@@ -34,7 +34,7 @@
 		<DebugType>portable</DebugType>
 
 		<!-- lockfile -->
-		<RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+		<RestoreLockedMode Condition="'$(CI)' == 'true' And '$(RestoreLockedMode)' == ''">true</RestoreLockedMode>
 		<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
 
 		<!-- 源生成器生成文件目录 -->

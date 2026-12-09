@@ -29,6 +29,8 @@ on:
 
 env:
   CI: true
+  # Floating 11.0.x SDK patches bump implicit ILLink/ILCompiler ranges beyond local lockfiles
+  RestoreLockedMode: 'false'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
 
