@@ -9,6 +9,11 @@ on:
 
 env:
   CI: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -30,32 +35,66 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-          # cache: true
 
       - name: Install Dependencies
         run: dotnet restore -p:Configuration=Release
-        # 如果使用nuget+lock则使用以下命令
-        # run: dotnet restore --locked-mode
-
-      - name: Get prev commit
-        id: vars
-        run: echo "prev_sha=$(git rev-parse HEAD~1)" >> $GITHUB_OUTPUT
 
       - name: Filter Path
+        if: github.event_name != 'workflow_dispatch'
         uses: dorny/paths-filter@v4
         id: changes
         with:
-          base: ${{ steps.vars.outputs.prev_sha }}
           filters: |
-            TODO1:
-              - 'src/TODO1/**'
-            TODO2:
-              - 'src/TODO2/**'
+            Core:
+              - 'src/RevokeCNCerts.Core/**'
+              - 'Directory.Build.props'
+              - 'Directory.Packages.props'
+              - '.editorconfig'
+              - '.github/workflows/lint.yml'
+            Engines:
+              - 'src/RevokeCNCerts.Core/**'
+              - 'src/RevokeCNCerts.Engines/**'
+              - 'Directory.Build.props'
+              - 'Directory.Packages.props'
+              - '.editorconfig'
+              - '.github/workflows/lint.yml'
+            Adapters:
+              - 'src/RevokeCNCerts.Core/**'
+              - 'src/RevokeCNCerts.Engines/**'
+              - 'src/RevokeCNCerts.Adapters/**'
+              - 'Directory.Build.props'
+              - 'Directory.Packages.props'
+              - '.editorconfig'
+              - '.github/workflows/lint.yml'
+            Cli:
+              - 'src/RevokeCNCerts.Core/**'
+              - 'src/RevokeCNCerts.Engines/**'
+              - 'src/RevokeCNCerts.Adapters/**'
+              - 'src/RevokeCNCerts.Cli/**'
+              - 'Directory.Build.props'
+              - 'Directory.Packages.props'
+              - '.editorconfig'
+              - '.github/workflows/lint.yml'
+            Tools:
+              - 'tools/**'
+              - '.github/workflows/lint.yml'
 
-      - name: Build TODO1
-        if: steps.changes.outputs.TODO1 == 'true'
-        run: ./build.sh -z 1 -c src/TODO1/TODO1.csproj
+      - name: Build Core
+        if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Core == 'true'
+        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Core/RevokeCNCerts.Core.csproj
 
-      - name: Build TODO2
-        if: steps.changes.outputs.TODO2 == 'true'
-        run: ./build.sh -z 1 -c src/TODO2/TODO2.csproj
+      - name: Build Engines
+        if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Engines == 'true'
+        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj
+
+      - name: Build Adapters
+        if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Adapters == 'true'
+        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj
+
+      - name: Build Cli
+        if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Cli == 'true'
+        run: dotnet build -c Release --no-restore src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
+
+      - name: Lint Python Catalog Tools
+        if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Tools == 'true'
+        run: python3 -m py_compile tools/ccadb_rules.py tools/build_catalog.py tools/generate_signing_key.py
