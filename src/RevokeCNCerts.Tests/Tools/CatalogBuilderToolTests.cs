@@ -23,7 +23,7 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 	}
 
 	[Fact]
-	public void BuildCatalogScriptCorrelatesCrossSignedSpkiExcludesTaiwanAndPassesCSharpVerification() {
+	public async Task BuildCatalogScriptCorrelatesCrossSignedSpkiExcludesTaiwanAndPassesCSharpVerification() {
 		var pythonExe = FindPython();
 		if (pythonExe is null) {
 			return;
@@ -129,6 +129,26 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 		// Legit US root MUST be present in base-roots.pem!
 		var baseRoots = X509CertificateHelper.LoadPemBundle(File.ReadAllText(loaded.BaseRootsPemPath, Encoding.UTF8));
 		Assert.Contains(baseRoots, c => c.Sha256 == foreignSha);
+
+		// 5. Verify flat-host catalog.zip round-trip with real C# CatalogUpdater!
+		Assert.True(File.Exists(Path.Combine(catalogOut, "catalog.zip")));
+		Assert.True(manifest.FilesSha256.ContainsKey("catalog.zip"));
+		var flatAssets = new Dictionary<string, byte[]>(StringComparer.Ordinal) {
+			["release-manifest.json"] = manifestBytes,
+			["release-manifest.json.sig"] = File.ReadAllBytes(Path.Combine(catalogOut, "release-manifest.json.sig")),
+			["catalog.zip"] = File.ReadAllBytes(Path.Combine(catalogOut, "catalog.zip"))
+		};
+		var downloadedDir = Path.Combine(_tempRoot, "downloaded-catalog");
+		var updater = new CatalogUpdater(new FlatAssetHttpClient(flatAssets));
+		var updateRes = await updater.UpdateAsync(
+			new Uri("https://github.com/al0rid4l/RevokeCNCerts/releases/latest/download/"),
+			downloadedDir,
+			currentSerial: 0,
+			new CatalogUpdateOptions(CatalogSignatureVerifier.BuiltInOfficialPublicKeys, VerifySignature: true, CustomPublicKeyPem: pubKeyPem),
+			TestContext.Current.CancellationToken).ConfigureAwait(true);
+		Assert.True(updateRes.Updated);
+		Assert.Equal(7, updateRes.NewSerial);
+		Assert.Equal(3, CatalogLoader.LoadAndVerify(downloadedDir).Entries.Count);
 	}
 
 	[Fact]
@@ -271,6 +291,22 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 	public void Dispose() {
 		if (Directory.Exists(_tempRoot)) {
 			Directory.Delete(_tempRoot, recursive: true);
+		}
+	}
+
+	private sealed class FlatAssetHttpClient(IReadOnlyDictionary<string, byte[]> flatAssets) : ICatalogHttpClient {
+		public Task<byte[]> GetBytesAsync(Uri url, CancellationToken ct) {
+			const string prefix = "/al0rid4l/RevokeCNCerts/releases/latest/download/";
+			var rel = url.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal)
+				? url.AbsolutePath[prefix.Length..]
+				: url.AbsolutePath.TrimStart('/');
+			if (rel.Contains('/', StringComparison.Ordinal)) {
+				return Task.FromException<byte[]>(new InvalidOperationException($"Nested path rejected by flat release host: {rel}"));
+			}
+
+			return flatAssets.TryGetValue(rel, out var data)
+				? Task.FromResult(data)
+				: Task.FromException<byte[]>(new FileNotFoundException($"Missing flat asset: {rel}"));
 		}
 	}
 }

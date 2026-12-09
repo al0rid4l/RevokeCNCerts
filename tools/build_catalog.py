@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -356,6 +357,17 @@ def build_catalog(args: argparse.Namespace) -> None:
     checksums_bytes = ("\n".join(checksum_lines) + "\n").encode("utf-8")
     (out_dir / "checksums.sha256").write_bytes(checksums_bytes)
     manifest_hashes["checksums.sha256"] = hashlib.sha256(checksums_bytes).hexdigest().lower()
+
+    # Build deterministic catalog.zip for flat-asset hosts (e.g. GitHub Releases).
+    archive_path = out_dir / "catalog.zip"
+    archive_files = ["index.json", "base-roots.pem", "checksums.sha256", *checksum_targets]
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for rel in archive_files:
+            info = zipfile.ZipInfo(filename=rel, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            zf.writestr(info, (out_dir / rel).read_bytes())
+    manifest_hashes["catalog.zip"] = hashlib.sha256(archive_path.read_bytes()).hexdigest().lower()
 
     # Write release-manifest.json.
     manifest_obj = {
