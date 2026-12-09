@@ -65,7 +65,8 @@ public sealed class JetBrainsAdapterTests : IDisposable {
 		Assert.Equal(2, adapter.Detect(TargetScope.User).Count);
 		Assert.Single(adapter.Detect(TargetScope.System));
 
-		var riderInst = allInstances.Single(i => string.Equals(i.Location, Path.GetFullPath(riderCacerts), StringComparison.OrdinalIgnoreCase));
+		var riderSuffix = Path.Combine("Rider", "jbr", "lib", "security", "cacerts");
+		var riderInst = allInstances.Single(i => i.Location is not null && i.Location.EndsWith(riderSuffix, StringComparison.OrdinalIgnoreCase));
 		var owned = AdapterLedgerEntry.Empty(adapter.Id, riderInst.InstanceId, TargetScope.User);
 		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
 		var baselineDir = Path.Combine(_tempRoot, "base-jb");
