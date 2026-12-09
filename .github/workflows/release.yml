@@ -2,12 +2,35 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run build, pack, and verification without pushing to NuGet.org'
+        required: false
+        default: true
+        type: boolean
+      force_all:
+        description: 'Force building, packing, and releasing all packages regardless of diff'
+        required: false
+        default: false
+        type: boolean
+      force_cli:
+        description: 'Force packing/releasing RevokeCNCerts CLI tool even if unchanged'
+        required: false
+        default: false
+        type: boolean
+      version_suffix:
+        description: 'Optional SemVer prerelease suffix (e.g. preview.1)'
+        required: false
+        default: ''
+        type: string
   push:
     tags:
       - 'v*'
 
 env:
   CI: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
 
 permissions:
   id-token: write
@@ -16,6 +39,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      publish_cli: ${{ steps.cli_gate.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,113 +58,274 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-          # cache: true
 
       - name: Install Dependencies
         run: dotnet restore -p:Configuration=Release
-        # 如果使用nuget+lock则使用以下命令
-        # run: dotnet restore --locked-mode
 
       - name: Get prev commit
         id: vars
-        run: echo "prev_sha=$(git rev-parse HEAD~1)" >> $GITHUB_OUTPUT
+        run: echo "prev_sha=$(git rev-parse HEAD~1)" >> "$GITHUB_OUTPUT"
 
-      # - name: NuGet login
-      #   uses: NuGet/login@v1
-      #   id: login
-      #   with:
-      #     user: ${{ secrets.NUGET_USER }}
-
-      # - name: Run lint
-      #   run: TODO
       - name: Filter Path
         uses: dorny/paths-filter@v4
         id: changes
         with:
           base: ${{ steps.vars.outputs.prev_sha }}
           filters: |
-            TODO1:
-              - 'src/TODO1/**'
-            TODO2:
-              - 'src/TODO2/**'
+            Core:
+              - 'src/RevokeCNCerts.Core/**'
+            Engines:
+              - 'src/RevokeCNCerts.Engines/**'
+            Adapters:
+              - 'src/RevokeCNCerts.Adapters/**'
+            Cli:
+              - 'src/RevokeCNCerts.Core/**'
+              - 'src/RevokeCNCerts.Engines/**'
+              - 'src/RevokeCNCerts.Adapters/**'
+              - 'src/RevokeCNCerts.Cli/**'
 
-      - name: Build TODO1
-        if: steps.changes.outputs.TODO1 == 'true'
-        run: ./build.sh -z 1 -c src/TODO1/TODO1.csproj
+      - name: Determine CLI Release Gate
+        id: cli_gate
+        shell: bash
+        run: |
+          if [ "${{ steps.changes.outputs.Cli }}" = "true" ] || [ "${{ inputs.force_cli }}" = "true" ] || [ "${{ inputs.force_all }}" = "true" ] || [ "${{ startsWith(github.ref, 'refs/tags/v') }}" = "true" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Pack TODO1
-        if: steps.changes.outputs.TODO1 == 'true'
-        run: dotnet pack src/TODO1/TODO1.csproj --no-build
+      - name: Build Core
+        if: steps.changes.outputs.Core == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
+        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Core/RevokeCNCerts.Core.csproj
 
-      - name: Publish TODO1
-        if: steps.changes.outputs.TODO1 == 'true'
-        run: dotnet nuget push src/TODO1/bin/Release/*.nupkg -k ${{secrets.NUGET_TOKEN}} -s https://api.nuget.org/v3/index.json
+      - name: Pack Core
+        if: steps.changes.outputs.Core == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          VERSION_SUFFIX: ${{ inputs.version_suffix }}
+        run: |
+          ARGS=(pack -c Release src/RevokeCNCerts.Core/RevokeCNCerts.Core.csproj --no-build)
+          if [ -n "$VERSION_SUFFIX" ]; then
+            ARGS+=(--version-suffix "$VERSION_SUFFIX")
+          fi
+          dotnet "${ARGS[@]}"
 
-      - name: Build TODO2
-        if: steps.changes.outputs.TODO2 == 'true'
-        run: ./build.sh -z 1 -c src/TODO2/TODO2.csproj
+      - name: Publish Core
+        if: (steps.changes.outputs.Core == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')) && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
+        run: dotnet nuget push src/RevokeCNCerts.Core/bin/Release/*.nupkg --skip-duplicate -k ${{ secrets.NUGET_TOKEN }} -s https://api.nuget.org/v3/index.json
 
-      - name: Pack TODO2
-        if: steps.changes.outputs.TODO2 == 'true'
-        run: dotnet pack src/TODO2/TODO2.csproj --no-build
+      - name: Build Engines
+        if: steps.changes.outputs.Engines == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
+        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj
 
-      - name: Publish TODO2
-        if: steps.changes.outputs.TODO2 == 'true'
-        run: dotnet nuget push src/TODO2/bin/Release/*.nupkg -k ${{secrets.NUGET_TOKEN}} -s https://api.nuget.org/v3/index.json
+      - name: Pack Engines
+        if: steps.changes.outputs.Engines == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          VERSION_SUFFIX: ${{ inputs.version_suffix }}
+        run: |
+          ARGS=(pack -c Release src/RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj --no-build)
+          if [ -n "$VERSION_SUFFIX" ]; then
+            ARGS+=(--version-suffix "$VERSION_SUFFIX")
+          fi
+          dotnet "${ARGS[@]}"
 
-  # release:
-  #   runs-on: windows-latest
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #       with:
-  #         fetch-depth: 0
+      - name: Publish Engines
+        if: (steps.changes.outputs.Engines == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')) && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
+        run: dotnet nuget push src/RevokeCNCerts.Engines/bin/Release/*.nupkg --skip-duplicate -k ${{ secrets.NUGET_TOKEN }} -s https://api.nuget.org/v3/index.json
 
-  #     - name: Use Cache
-  #       uses: actions/cache@v4
-  #       with:
-  #         path: ~/.nuget/packages
-  #         key: ${{ runner.os }}-nuget-${{ hashFiles('**/paket.lock') }}
-  #         restore-keys: |
-  #           ${{ runner.os }}-nuget-
+      - name: Build Adapters
+        if: steps.changes.outputs.Adapters == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
+        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj
 
-  #     - name: Install .NET
-  #       uses: actions/setup-dotnet@v4
-  #       with:
-  #         dotnet-version: '9.x'
-  #         # 如果直接用nuget+lock文件则可以使用以下配置而不用cache action
-  #         # cache: true
+      - name: Pack Adapters
+        if: steps.changes.outputs.Adapters == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          VERSION_SUFFIX: ${{ inputs.version_suffix }}
+        run: |
+          ARGS=(pack -c Release src/RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj --no-build)
+          if [ -n "$VERSION_SUFFIX" ]; then
+            ARGS+=(--version-suffix "$VERSION_SUFFIX")
+          fi
+          dotnet "${ARGS[@]}"
 
-  #     - name: Install Paket
-  #       run: dotnet tool install -g paket
+      - name: Publish Adapters
+        if: (steps.changes.outputs.Adapters == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')) && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
+        run: dotnet nuget push src/RevokeCNCerts.Adapters/bin/Release/*.nupkg --skip-duplicate -k ${{ secrets.NUGET_TOKEN }} -s https://api.nuget.org/v3/index.json
 
-  #     - name: Install Dependencies
-  #       run: paket install
-  #       # 如果使用nuget+lock则使用以下命令
-  #       # run: dotnet restore --locked-mode
+  pack-cli:
+    name: Pack revokecncerts (${{ matrix.rid }})
+    needs: release
+    if: needs.release.outputs.publish_cli == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            pack_pointer: false
+            linux_aot_deps: false
+          - os: macos-15
+            rid: osx-arm64
+            pack_pointer: false
+            linux_aot_deps: false
+          - os: ubuntu-latest
+            rid: linux-x64
+            pack_pointer: true
+            linux_aot_deps: true
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+            pack_pointer: false
+            linux_aot_deps: true
+    steps:
+      - uses: actions/checkout@v7
 
-  #     # - name: Run lint
-  #     #   run: TODO
-  #     - name: Filter Path
-  #       uses: dorny/paths-filter@v4
-  #       id: changes
-  #       with:
-  #         filters: |
-  #           TODO:
-  #             - 'src/TODO/**'
-  #           Datastructures:
-  #             - 'src/Datastructures/**'
+      - name: Install .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
 
-  #     - name: Build TODO
-  #       if: steps.changes.outputs.TODO == 'true'
-  #       shell: pwsh
-  #       run: ./build.ps1 -z -c src/TODO/TODO.csproj
+      - name: Install Linux Native AOT Prerequisites
+        if: matrix.linux_aot_deps
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev
 
-  #     - name: Pack TODO
-  #       if: steps.changes.outputs.TODO == 'true'
-  #       shell: pwsh
-  #       run: dotnet pack src/TODO/TODO.csproj --include-symbols --no-build
+      - name: Pack RevokeCNCerts CLI (${{ matrix.rid }})
+        shell: bash
+        env:
+          VERSION_SUFFIX: ${{ inputs.version_suffix }}
+        run: |
+          set -euo pipefail
+          BASE_ARGS=(pack -c Release -p:RestoreLockedMode=false -o ./artifacts/nupkgs)
+          if [ -n "$VERSION_SUFFIX" ]; then
+            BASE_ARGS+=(--version-suffix "$VERSION_SUFFIX")
+          fi
 
-  #     - name: Publish TODO
-  #       if: steps.changes.outputs.TODO == 'true'
-  #       shell: pwsh
-  #       run: Get-Item src/TODO/bin/Release/*.nupkg | % { dotnet nuget push $_.FullName -k ${{secrets.NUGET_TOKEN}} -s https://api.nuget.org/v3/index.json }
+          if [ "${{ matrix.pack_pointer }}" = "true" ]; then
+            dotnet "${BASE_ARGS[@]}" src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
+            dotnet "${BASE_ARGS[@]}" -r any src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
+          else
+            dotnet "${BASE_ARGS[@]}" -r "${{ matrix.rid }}" src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
+          fi
+
+          ls -lh ./artifacts/nupkgs
+
+      - name: Upload CLI Tool Packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: revokecncerts-release-nupkg-${{ matrix.rid }}
+          path: ./artifacts/nupkgs/*.nupkg
+          if-no-files-found: error
+
+  verify-cli:
+    name: Verify revokecncerts install (${{ matrix.rid }})
+    needs: pack-cli
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-15
+            rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+    steps:
+      - name: Install .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Download All CLI Packages into Local Feed
+        uses: actions/download-artifact@v8
+        with:
+          pattern: revokecncerts-release-nupkg-*
+          merge-multiple: true
+          path: ./feed
+
+      - name: Verify All 6 Packages & Native Tool Resolution
+        shell: bash
+        env:
+          VERSION_SUFFIX: ${{ inputs.version_suffix }}
+          TARGET_RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          ls -lh ./feed
+
+          for expected in \
+            "RevokeCNCerts.[0-9]*.nupkg" \
+            "RevokeCNCerts.any.*.nupkg" \
+            "RevokeCNCerts.win-x64.*.nupkg" \
+            "RevokeCNCerts.osx-arm64.*.nupkg" \
+            "RevokeCNCerts.linux-x64.*.nupkg" \
+            "RevokeCNCerts.linux-arm64.*.nupkg"; do
+            if ! compgen -G "./feed/$expected" > /dev/null; then
+              echo "ERROR: Missing expected package matching $expected"
+              exit 1
+            fi
+          done
+
+          INSTALL_ARGS=(tool install RevokeCNCerts --add-source ./feed --tool-path ./tool)
+          if [ -n "$VERSION_SUFFIX" ]; then
+            INSTALL_ARGS+=(--prerelease)
+          fi
+          dotnet "${INSTALL_ARGS[@]}"
+
+          if ! compgen -G "./tool/.store/revokecncerts/*/revokecncerts.$TARGET_RID" > /dev/null; then
+            echo "ERROR: Expected native RID package revokecncerts.$TARGET_RID in tool store"
+            exit 1
+          fi
+
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./tool/revokecncerts.cmd --version
+          else
+            ./tool/revokecncerts --version
+          fi
+
+  publish-cli:
+    name: Publish revokecncerts to NuGet
+    needs: verify-cli
+    if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Download All Verified CLI Packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: revokecncerts-release-nupkg-*
+          merge-multiple: true
+          path: ./release-nupkgs
+
+      - name: Push RID Tool Packages First, Pointer Package Last
+        shell: bash
+        env:
+          NUGET_TOKEN: ${{ secrets.NUGET_TOKEN }}
+        run: |
+          set -euo pipefail
+          ls -lh ./release-nupkgs
+
+          # Push all 5 RID packages (4 native AOT + portable 'any') first so the pointer
+          # package never resolves to a 404 during NuGet.org indexing.
+          for rid in win-x64 osx-arm64 linux-x64 linux-arm64 any; do
+            for pkg in ./release-nupkgs/RevokeCNCerts."$rid".*.nupkg; do
+              echo "Pushing RID package: $pkg"
+              dotnet nuget push "$pkg" --skip-duplicate -k "$NUGET_TOKEN" -s https://api.nuget.org/v3/index.json
+            done
+          done
+
+          # Push the RID-agnostic pointer package last.
+          for pkg in ./release-nupkgs/RevokeCNCerts.[0-9]*.nupkg; do
+            echo "Pushing pointer package: $pkg"
+            dotnet nuget push "$pkg" --skip-duplicate -k "$NUGET_TOKEN" -s https://api.nuget.org/v3/index.json
+          done
