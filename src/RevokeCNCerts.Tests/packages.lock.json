@@ -77,22 +77,22 @@
       },
       "RestFetch.Common": {
         "type": "Transitive",
-        "resolved": "0.3.0",
-        "contentHash": "ivcHJgWssrU2mSiQ37znSK75HO2TuFn6s8gmi/QMt+o7wuFuSm7bm4xFQ10yiLoMoVg2ylU4aPlyymcg15LBsg==",
+        "resolved": "0.3.1",
+        "contentHash": "1e49MCFLYXcu/T49/CfvHl9qZ7mzc2amiQ7/vDCtqOroca+/2evVSUSwOlz8hSEUwKu8djeRpmXFA6nkYUkQ1g==",
         "dependencies": {
           "Polly.Core": "8.9.0",
-          "RestFetch.WebUtilities": "0.3.0"
+          "RestFetch.WebUtilities": "0.3.1"
         }
       },
       "RestFetch.SourceGenerator": {
         "type": "Transitive",
-        "resolved": "0.3.0",
-        "contentHash": "qqIi+eg3yssjnAs/5XKMJx24KQcV353EP2m4a2Mwcjp5gtFdI7C7sLcGoCHa7aUE2t0SfIbZ6hstK7XAy3++0w=="
+        "resolved": "0.3.1",
+        "contentHash": "t8SCzEQzT0Vvs1LdxQy+8PbaSuKhfTI0ZAJhar2ar3vJ4CxabKU+HKcnfxSc9I/E3IwoWJpXm3L6oaZwr2Azgw=="
       },
       "RestFetch.WebUtilities": {
         "type": "Transitive",
-        "resolved": "0.3.0",
-        "contentHash": "GXqEzhQjR+yAaQexamTrceW3QrZ0Pyx7uuVj556J3XKfVHkaSU5d8PoD5rHENOzfZpb3WLQ5bSF6EBoA2eIx8Q==",
+        "resolved": "0.3.1",
+        "contentHash": "sjm2og2T4dH40gJu2ExjuMMQzABxGXU72hntQ3wxhxliMOdnimJuZrq/Iim7Ms2fsJTJuqQk+WzUNYEJQxV4IA==",
         "dependencies": {
           "ZString": "2.6.0"
         }
@@ -229,7 +229,7 @@
       "RevokeCNCerts": {
         "type": "Project",
         "dependencies": {
-          "RestFetch.Core": "[0.3.0, )",
+          "RestFetch.Core": "[0.3.1, )",
           "RevokeCNCerts.Adapters": "[0.1.0, )",
           "RevokeCNCerts.Core": "[0.1.0, )",
           "RevokeCNCerts.Engines": "[0.1.0, )",
@@ -269,13 +269,13 @@
       },
       "RestFetch.Core": {
         "type": "CentralTransitive",
-        "requested": "[0.3.0, )",
-        "resolved": "0.3.0",
-        "contentHash": "Nat/NNmq/Jbz/TWZ3mvDo8fv8+YQxLxq7vrPtd7Yf1xfFaZKdG6VsHJdwfN7GxTOPjaENfKN0PApzztfbU88tw==",
+        "requested": "[0.3.1, )",
+        "resolved": "0.3.1",
+        "contentHash": "O62D/Vk/TTrDJVqZXlPuGmRcVnm5PrnPr4L/W+rezedZ0vdBHt4hPSKQel2Rxj2nzF56GGYsrsA/K5UpWtuA9A==",
         "dependencies": {
-          "RestFetch.Common": "0.3.0",
-          "RestFetch.SourceGenerator": "0.3.0",
-          "RestFetch.WebUtilities": "0.3.0",
+          "RestFetch.Common": "0.3.1",
+          "RestFetch.SourceGenerator": "0.3.1",
+          "RestFetch.WebUtilities": "0.3.1",
           "ZString": "2.6.0"
         }
       },

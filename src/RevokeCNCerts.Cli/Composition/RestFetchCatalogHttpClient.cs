@@ -12,7 +12,7 @@ namespace RevokeCNCerts.Cli.Composition;
 [Timeout(AttemptTimeout = 15, TotalTimeout = 60)]
 internal sealed partial class CatalogDownloadApi : IRestFetchApi<CatalogDownloadApi> {
 	[Get("{relativePath}")]
-	public partial Task<HttpResponseMessage> GetRawAsync([Param(UrlEncode = false)] string relativePath, CancellationToken ct = default);
+	public partial Task<byte[]> GetRawAsync([Param(UrlEncode = false)] string relativePath, CancellationToken ct = default);
 }
 
 internal sealed class RestFetchCatalogHttpClient : ICatalogHttpClient, IDisposable {
@@ -38,11 +38,8 @@ internal sealed class RestFetchCatalogHttpClient : ICatalogHttpClient, IDisposab
 		_api = RestFetchService.For<CatalogDownloadApi>(sharedClient: false, proxy).Build();
 	}
 
-	public async Task<byte[]> GetBytesAsync(Uri url, CancellationToken ct) {
-		using var response = await _api.GetRawAsync(url.PathAndQuery, ct).ConfigureAwait(false);
-		response.EnsureSuccessStatusCode();
-		return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-	}
+	public Task<byte[]> GetBytesAsync(Uri url, CancellationToken ct) =>
+		_api.GetRawAsync(url.PathAndQuery, ct);
 
 	public void Dispose() => _api.Dispose();
 }

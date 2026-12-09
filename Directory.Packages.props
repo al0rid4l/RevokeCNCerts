@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
 		<PackageVersion Include="ZString" Version="2.6.0" />
-		<PackageVersion Include="RestFetch.Core" Version="0.3.0" />
+		<PackageVersion Include="RestFetch.Core" Version="0.3.1" />
 		<PackageVersion Include="XenoAtom.CommandLine" Version="2.1.0" />
 		<PackageVersion Include="XenoAtom.Terminal.UI" Version="3.12.0" />
 		<PackageVersion Include="xunit.v3" Version="4.0.4" />
