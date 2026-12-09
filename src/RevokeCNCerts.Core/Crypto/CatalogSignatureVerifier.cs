@@ -23,13 +23,13 @@ public static class CatalogSignatureVerifier {
 		new Dictionary<string, string>(StringComparer.Ordinal) {
 			["official-2026-primary"] =
 				"-----BEGIN PUBLIC KEY-----\n" +
-				"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2hmawMHznkQ7tu92SNdwIhXTB1uR\n" +
-				"84KHfUq+2S5CCOWnlqaiC+G7o3pSdY1LNmti5Rl1+9I+swuOQtBOAZMOew==\n" +
+				"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEM/xrhG08w8eC5ijMdcBVUdcOaIP3\n" +
+				"gWlIjn/IzoGhcAiNhS96O8GUfQ/+U+6Ma2Qt1EkPLptczZ31yS5c5dSdsA==\n" +
 				"-----END PUBLIC KEY-----",
 			["official-2026-standby"] =
 				"-----BEGIN PUBLIC KEY-----\n" +
-				"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGNhSbj6fGEdu4J5apH+SzDhq7XV2\n" +
-				"DLBmC6RvEckICLwq/XWwyUvrYuHf4DB5P1rEetUvC3YossRhMVWnCdFouA==\n" +
+				"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEC7rPm0mnpmWJc5XViAcVqLxBjvMs\n" +
+				"XZs6M3uk4b958hJqBl7OhKlvrHCds1sAFbFPXV5J6zifdBKBKph5s8ltWg==\n" +
 				"-----END PUBLIC KEY-----"
 		};
 
