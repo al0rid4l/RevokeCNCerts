@@ -78,6 +78,7 @@ internal static class AppCompositionRoot {
 			caBundleEngine,
 			runtimeBundleContext,
 			DefaultRuntimeExecutableLocator.Instance,
+			processRunner,
 			ownershipRestorer,
 			browserPolicyOptions);
 

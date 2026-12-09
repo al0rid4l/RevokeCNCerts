@@ -1,4 +1,5 @@
 using RevokeCNCerts.Adapters;
+using RevokeCNCerts.Adapters.Apps;
 using RevokeCNCerts.Adapters.Browsers;
 using RevokeCNCerts.Adapters.Runtimes;
 using RevokeCNCerts.Cli.Commands;
@@ -52,6 +53,7 @@ public sealed class Phase2CliIntegrationTests : IDisposable {
 			caBundleEngine,
 			bundleCtx,
 			DefaultRuntimeExecutableLocator.Instance,
+			new DummyProcessRunner(),
 			NoOpFileOwnershipRestorer.Instance,
 			policyOptions);
 
@@ -75,6 +77,12 @@ public sealed class Phase2CliIntegrationTests : IDisposable {
 		Assert.Contains(OsInheritedRuntimeAdapter.ZigId, ids);
 		Assert.Contains(OsInheritedRuntimeAdapter.RustNativeId, ids);
 		Assert.Contains(OsInheritedRuntimeAdapter.CppNativeId, ids);
+		Assert.Contains(ThunderbirdAdapter.AdapterId, ids);
+		Assert.Contains(GitAdapter.AdapterId, ids);
+		Assert.Contains(Msys2Adapter.AdapterId, ids);
+		Assert.Contains(ContainerHostAdapter.DockerHostId, ids);
+		Assert.Contains(ContainerHostAdapter.FlatpakHostId, ids);
+		Assert.Contains(JetBrainsAdapter.AdapterId, ids);
 	}
 
 	[Fact]

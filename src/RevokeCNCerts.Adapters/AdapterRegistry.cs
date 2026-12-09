@@ -1,3 +1,4 @@
+using RevokeCNCerts.Adapters.Apps;
 using RevokeCNCerts.Adapters.Browsers;
 using RevokeCNCerts.Adapters.Os;
 using RevokeCNCerts.Adapters.Runtimes;
@@ -9,6 +10,7 @@ using RevokeCNCerts.Engines.EnvVars;
 using RevokeCNCerts.Engines.Jvm;
 using RevokeCNCerts.Engines.Linux;
 using RevokeCNCerts.Engines.Nss;
+using RevokeCNCerts.Engines.Process;
 using RevokeCNCerts.Engines.Windows;
 
 namespace RevokeCNCerts.Adapters;
@@ -25,9 +27,10 @@ public static class AdapterRegistry {
 		CaBundleEngine caBundleEngine,
 		RuntimeBundleContext runtimeBundleContext,
 		IRuntimeExecutableLocator executableLocator,
+		IProcessRunner processRunner,
 		IFileOwnershipRestorer ownershipRestorer,
 		BrowserPolicyRuntimeOptions browserPolicyOptions) {
-		var list = new List<ITargetAdapter>(20);
+		var list = new List<ITargetAdapter>(26);
 
 		// Phase 1: Operating Systems
 		if (windowsEngine is not null) {
@@ -54,6 +57,16 @@ public static class AdapterRegistry {
 		foreach (var inheritedRuntime in OsInheritedRuntimeAdapter.CreateStandardSet(osTrustChecker, executableLocator)) {
 			list.Add(inheritedRuntime);
 		}
+
+		// Phase 4: Common Desktop & Developer Applications
+		list.Add(new ThunderbirdAdapter(nssEngine));
+		list.Add(new GitAdapter(processRunner, osTrustChecker, executableLocator));
+		list.Add(new Msys2Adapter(processRunner, ownershipRestorer));
+		foreach (var containerHost in ContainerHostAdapter.CreateStandardSet(osTrustChecker, executableLocator)) {
+			list.Add(containerHost);
+		}
+
+		list.Add(new JetBrainsAdapter(jvmEngine));
 
 		return list;
 	}
