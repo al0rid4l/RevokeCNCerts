@@ -22,11 +22,18 @@ internal static class EphemeralCertFactory {
 		string subjectName,
 		DateTimeOffset? notBefore = null,
 		DateTimeOffset? notAfter = null,
+		ECDsa? keyOverride = null) =>
+		CreateRootCa(new X500DistinguishedName(subjectName), notBefore, notAfter, keyOverride);
+
+	public static GeneratedCert CreateRootCa(
+		X500DistinguishedName subject,
+		DateTimeOffset? notBefore = null,
+		DateTimeOffset? notAfter = null,
 		ECDsa? keyOverride = null) {
 		var ownsKey = keyOverride is null;
 		var key = keyOverride ?? ECDsa.Create(ECCurve.NamedCurves.nistP256);
 		try {
-			var req = new CertificateRequest(subjectName, key, HashAlgorithmName.SHA256);
+			var req = new CertificateRequest(subject, key, HashAlgorithmName.SHA256);
 			req.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
 			req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
 

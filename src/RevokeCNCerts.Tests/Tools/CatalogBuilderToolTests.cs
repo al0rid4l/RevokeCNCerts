@@ -1,3 +1,4 @@
+using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -140,8 +141,8 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 		var repoRoot = FindRepoRoot();
 		var buildScript = Path.Combine(repoRoot, "tools", "build_catalog.py");
 
-		// 1. Multi-valued RDN containing C=TW (O=TWCA+C=TW) -> MUST be excluded!
-		var multiRdnTw = EphemeralCertFactory.CreateRootCa("CN=Multi RDN Taiwan, O=TWCA+C=TW");
+		// 1. Multi-valued RDN containing C=TW (O=TWCA+C=TW) built directly in DER for cross-platform parity -> MUST be excluded!
+		var multiRdnTw = EphemeralCertFactory.CreateRootCa(BuildMultiValuedRdnTaiwanSubject());
 		Assert.True(X509CertificateHelper.FromX509Certificate2(multiRdnTw.Certificate).IsTaiwanSubject);
 		// 2. Quoted comma inside CN containing literal ", C=TW" while actual country is C=CN -> OpenSSL RFC2253 escapes it as \, -> MUST be included as CN!
 		var escapedCommaCn = EphemeralCertFactory.CreateRootCa("""CN="CN Org, C=TW", O=CFCA, C=CN""");
@@ -190,6 +191,32 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 		Assert.Contains(baseRoots, c => c.Sha256 == enterprisePkiUs.Sha256);
 		Assert.DoesNotContain(baseRoots, c => c.Sha256 == removedUs.Sha256);
 		Assert.DoesNotContain(baseRoots, c => c.Sha256 == emailOnlyUs.Sha256);
+	}
+
+	private static X500DistinguishedName BuildMultiValuedRdnTaiwanSubject() {
+		var writer = new AsnWriter(AsnEncodingRules.DER);
+		using (writer.PushSequence()) {
+			using (writer.PushSetOf()) {
+				using (writer.PushSequence()) {
+					writer.WriteObjectIdentifier("2.5.4.10"); // O
+					writer.WriteCharacterString(UniversalTagNumber.UTF8String, "TWCA");
+				}
+
+				using (writer.PushSequence()) {
+					writer.WriteObjectIdentifier("2.5.4.6"); // C
+					writer.WriteCharacterString(UniversalTagNumber.PrintableString, "TW");
+				}
+			}
+
+			using (writer.PushSetOf()) {
+				using (writer.PushSequence()) {
+					writer.WriteObjectIdentifier("2.5.4.3"); // CN
+					writer.WriteCharacterString(UniversalTagNumber.UTF8String, "Multi RDN Taiwan");
+				}
+			}
+		}
+
+		return new X500DistinguishedName(writer.Encode());
 	}
 
 	private static void AppendFullCsvRow(StringBuilder sb, string owner, string name, string recType, string revStatus, string mozStatus, string trustBits, string pem) {
