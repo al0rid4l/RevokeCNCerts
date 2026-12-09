@@ -327,7 +327,7 @@ revokecncerts completion powershell | Out-String | Invoke-Expression
 
 ```json
 {
-  "catalog_url": "https://github.com/al0rid4l/RevokeCNCerts/releases/latest/download/",
+  "catalog_url": "https://github.com/al0rid4l/RevokeCNCerts/releases/download/catalog-latest/",
   "catalog_path": null,
   "catalog_public_key_pem": null,
   "verify_signature": true,

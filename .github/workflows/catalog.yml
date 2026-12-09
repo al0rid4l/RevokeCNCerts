@@ -1,0 +1,165 @@
+name: Catalog Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and verify catalog from live CCADB without uploading to catalog-latest release'
+        required: false
+        default: true
+        type: boolean
+      serial:
+        description: 'Explicit positive serial override (leave empty to auto-increment from catalog-latest)'
+        required: false
+        default: ''
+        type: string
+      key_id:
+        description: 'Signing key_id matching CatalogSignatureVerifier.BuiltInOfficialPublicKeys'
+        required: false
+        default: 'official-2026-primary'
+        type: string
+  schedule:
+    # Weekly Monday 03:00 UTC automatic catalog refresh from Mozilla CCADB
+    - cron: '0 3 * * 1'
+
+env:
+  CI: true
+  RestoreLockedMode: 'false'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish-catalog:
+    name: Build & Sign CCADB Catalog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use Cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/packages.lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Download Latest Mozilla CCADB Full CSV
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ./catalog-work
+          curl -fsSL --retry 3 --retry-delay 5 \
+            "https://ccadb.my.salesforce-sites.com/ccadb/AllCertificateRecordsCSVFormatv2" \
+            -o ./catalog-work/AllCertificateRecordsCSVFormatv2.csv
+          ls -lh ./catalog-work/AllCertificateRecordsCSVFormatv2.csv
+
+      - name: Resolve Next Monotonic Catalog Serial
+        id: serial
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPLICIT_SERIAL: ${{ inputs.serial }}
+        run: |
+          set -euo pipefail
+          if [ -n "$EXPLICIT_SERIAL" ]; then
+            NEXT_SERIAL="$EXPLICIT_SERIAL"
+          else
+            PREV_SERIAL=0
+            if gh release download catalog-latest -p release-manifest.json -D ./catalog-work/prev --clobber 2>/dev/null; then
+              PREV_SERIAL=$(jq -r '.serial // 0' ./catalog-work/prev/release-manifest.json)
+            fi
+            NEXT_SERIAL=$((PREV_SERIAL + 1))
+          fi
+          echo "next_serial=$NEXT_SERIAL" >> "$GITHUB_OUTPUT"
+          echo "Resolved catalog serial: $NEXT_SERIAL"
+
+      - name: Prepare Signing Key
+        id: key
+        shell: bash
+        env:
+          SIGNING_KEY_PEM: ${{ secrets.CATALOG_SIGNING_PRIVATE_KEY }}
+          IS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
+        run: |
+          set -euo pipefail
+          KEY_PATH="./catalog-work/signing-private.pem"
+          if [ -n "$SIGNING_KEY_PEM" ]; then
+            printf '%s\n' "$SIGNING_KEY_PEM" > "$KEY_PATH"
+            chmod 600 "$KEY_PATH"
+            echo "ephemeral=false" >> "$GITHUB_OUTPUT"
+          elif [ "$IS_DRY_RUN" = "true" ]; then
+            echo "CATALOG_SIGNING_PRIVATE_KEY not configured; generating ephemeral key for dry-run verification."
+            dotnet tools/GenerateSigningKey.cs -- \
+              --private-out "$KEY_PATH" \
+              --public-out ./catalog-work/signing-public.pem
+            echo "ephemeral=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ERROR: Secret CATALOG_SIGNING_PRIVATE_KEY is required for publishing catalog-latest."
+            exit 1
+          fi
+
+      - name: Build & Sign Catalog
+        shell: bash
+        env:
+          NEXT_SERIAL: ${{ steps.serial.outputs.next_serial }}
+          KEY_ID: ${{ inputs.key_id || 'official-2026-primary' }}
+        run: |
+          set -euo pipefail
+          BUILD_ARGS=(
+            tools/BuildCatalog.cs --
+            --ccadb-csv ./catalog-work/AllCertificateRecordsCSVFormatv2.csv
+            --serial "$NEXT_SERIAL"
+            --version "$(date -u +%Y.%m.%d)"
+            --key-id "$KEY_ID"
+            --signing-key ./catalog-work/signing-private.pem
+            --output ./catalog-work/out
+          )
+          if [ -f ./catalog/manual-entries.json ]; then
+            BUILD_ARGS+=(--manual-entries ./catalog/manual-entries.json)
+          fi
+
+          dotnet "${BUILD_ARGS[@]}"
+          ls -lh ./catalog-work/out/release-manifest.json ./catalog-work/out/release-manifest.json.sig ./catalog-work/out/catalog.zip
+
+      - name: Verify Catalog with RevokeCNCerts CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run -c Release --project src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj -- db check --catalog ./catalog-work/out
+
+      - name: Cleanup Private Key Before Upload
+        if: always()
+        shell: bash
+        run: rm -f ./catalog-work/signing-private.pem
+
+      - name: Publish Assets to Rolling catalog-latest GitHub Release
+        if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT_SERIAL: ${{ steps.serial.outputs.next_serial }}
+        run: |
+          set -euo pipefail
+          if ! gh release view catalog-latest >/dev/null 2>&1; then
+            gh release create catalog-latest \
+              --title "RevokeCNCerts Certificate Catalog (Rolling Latest)" \
+              --notes "Rolling external certificate catalog automatically built and ECDSA P-256 signed from Mozilla CCADB. Updated to serial $NEXT_SERIAL." \
+              --latest=false
+          else
+            gh release edit catalog-latest \
+              --notes "Rolling external certificate catalog automatically built and ECDSA P-256 signed from Mozilla CCADB. Updated to serial $NEXT_SERIAL ($(date -u +%Y-%m-%dT%H:%M:%SZ))." \
+              --latest=false
+          fi
+
+          gh release upload catalog-latest \
+            ./catalog-work/out/release-manifest.json \
+            ./catalog-work/out/release-manifest.json.sig \
+            ./catalog-work/out/catalog.zip \
+            --clobber
