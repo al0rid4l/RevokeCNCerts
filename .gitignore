@@ -11,3 +11,7 @@ obj
 GeneratedFiles
 
 BenchmarkDotNet.Artifacts
+
+# Python
+__pycache__/
+*.py[cod]
