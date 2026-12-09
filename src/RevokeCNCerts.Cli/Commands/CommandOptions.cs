@@ -56,3 +56,10 @@ internal sealed record DbListCommandOptions {
 internal sealed record ExportCommandOptions : PolicyCommandOptions {
 	public string? OutputPath { get; init; }
 }
+
+internal sealed record AllowlistCommandOptions {
+	public IReadOnlyList<string> Sha256 { get; init; } = [];
+	public IReadOnlyList<string> Orgs { get; init; } = [];
+	public TargetScope? Scope { get; init; }
+	public string Format { get; init; } = "text";
+}

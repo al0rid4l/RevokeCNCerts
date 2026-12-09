@@ -16,6 +16,7 @@ internal sealed class WizardSelectionModel {
 	public string Preset { get; set; } = "balanced";
 	public bool IncludeHkMo { get; set; }
 	public bool IncludeLocalCa { get; set; }
+	public bool IncludeGlobalMalicious { get; set; } = true;
 	public CodeSigningMode CodeSigning { get; set; } = CodeSigningMode.Intrusive;
 	public bool IncludeExpired { get; set; }
 
@@ -25,6 +26,7 @@ internal sealed class WizardSelectionModel {
 				Preset = "strict",
 				IncludeHkMo = true,
 				IncludeLocalCa = true,
+				IncludeGlobalMalicious = true,
 				CodeSigning = CodeSigningMode.All,
 				IncludeExpired = false
 			},
@@ -32,6 +34,7 @@ internal sealed class WizardSelectionModel {
 				Preset = "ca-only",
 				IncludeHkMo = false,
 				IncludeLocalCa = false,
+				IncludeGlobalMalicious = true,
 				CodeSigning = CodeSigningMode.None,
 				IncludeExpired = false
 			},
@@ -39,6 +42,7 @@ internal sealed class WizardSelectionModel {
 				Preset = "balanced",
 				IncludeHkMo = false,
 				IncludeLocalCa = false,
+				IncludeGlobalMalicious = true,
 				CodeSigning = CodeSigningMode.Intrusive,
 				IncludeExpired = false
 			}
@@ -49,7 +53,7 @@ internal sealed class WizardSelectionModel {
 			Preset: Preset,
 			IncludeHkMo: IncludeHkMo,
 			IncludeLocalCa: IncludeLocalCa,
-			IncludeGlobalMalicious: true,
+			IncludeGlobalMalicious: IncludeGlobalMalicious,
 			CodeSigning: CodeSigning,
 			IncludeExpired: IncludeExpired);
 }
@@ -59,7 +63,9 @@ internal sealed record WizardContext(
 	bool IsElevated,
 	TargetScope EffectiveScope,
 	bool IsNixOs,
-	string? CatalogPath = null);
+	string? CatalogPath = null,
+	IReadOnlyList<string>? DetectedTargets = null,
+	IReadOnlyList<string>? Warnings = null);
 
 internal sealed record WizardPromptResult(
 	bool Confirmed,
@@ -82,7 +88,19 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 		var isNixOs = string.Equals(runner.Services.PlatformKey, "linux", StringComparison.OrdinalIgnoreCase)
 			&& File.Exists("/etc/NIXOS");
 
-		var context = new WizardContext(runner.Services.PlatformKey, isElevated, effectiveScope, isNixOs, options.CatalogPath);
+		var envSnapshot = runner.Services.Orchestrator.InspectEnvironment(effectiveScope);
+		var detectedNames = envSnapshot.DetectedTargets
+			.Select(static t => $"{t.DisplayName} [{t.AdapterId}]")
+			.ToList();
+
+		var context = new WizardContext(
+			runner.Services.PlatformKey,
+			isElevated,
+			effectiveScope,
+			isNixOs,
+			options.CatalogPath,
+			detectedNames,
+			envSnapshot.Warnings);
 		var promptResult = promptHandler(context);
 		if (!promptResult.Confirmed) {
 			return ExitCodes.Ok;
@@ -117,6 +135,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 		var presetSelect = new Select<string>(PresetChoices, selectedIndex: 0);
 		var hkMoCheck = new CheckBox("Include Hong Kong & Macao CAs (hk_mo)", isChecked: false);
 		var localCaCheck = new CheckBox("Include local / enterprise / bank CAs (local_ca)", isChecked: false);
+		var globalMaliciousCheck = new CheckBox("Include known malicious global CAs (global_malicious)", isChecked: true);
 		var expiredCheck = new CheckBox("Include expired medium/low TLS certificates", isChecked: false);
 		var codeSigningSelect = new Select<string>(CodeSigningChoices, selectedIndex: 1);
 		var scheduleCheck = new CheckBox("Install lightweight weekly offline sync schedule", isChecked: false);
@@ -128,7 +147,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 
 		var previewBtn = new Button(new TextBlock("Preview Plan"));
 		previewBtn.ClickRouted += (_, _) => {
-			var sel = ReadSelection(presetSelect, hkMoCheck, localCaCheck, expiredCheck, codeSigningSelect);
+			var sel = ReadSelection(presetSelect, hkMoCheck, localCaCheck, globalMaliciousCheck, expiredCheck, codeSigningSelect);
 			var sw = new StringWriter();
 			var err = new StringWriter();
 			var previewRunner = new CommandRunner(runner.Services, sw, err);
@@ -136,6 +155,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 				Preset = sel.Preset,
 				IncludeHkMo = sel.IncludeHkMo,
 				IncludeLocalCa = sel.IncludeLocalCa,
+				IncludeGlobalMalicious = sel.IncludeGlobalMalicious,
 				CodeSigning = sel.CodeSigning,
 				IncludeExpired = sel.IncludeExpired,
 				Scope = context.EffectiveScope,
@@ -158,12 +178,26 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 			done = true;
 		};
 
-		var policyRows = new List<Visual> {
+		var detectedList = context.DetectedTargets is { Count: > 0 } targets
+			? string.Join("\n", targets.Select(static t => "  - " + t))
+			: "  (No supported targets detected for current scope)";
+
+		var envLines = new List<Visual> {
 			new TextBlock($"Environment: platform={context.PlatformKey}, elevated={context.IsElevated}, scope={context.EffectiveScope}"),
+			new TextBlock("Detected targets:\n" + detectedList)
+		};
+
+		if (context.Warnings is { Count: > 0 } warnings) {
+			envLines.Add(new TextBlock("Warnings (action needed / unsupported profiles):\n"
+				+ string.Join("\n", warnings.Select(static w => "  ! " + w))));
+		}
+
+		var policyRows = new List<Visual> {
 			new TextBlock("Preset (balanced / strict / ca-only):"),
 			presetSelect,
 			hkMoCheck,
 			localCaCheck,
+			globalMaliciousCheck,
 			expiredCheck
 		};
 
@@ -177,7 +211,8 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 		}
 
 		var root = new VStack(
-			new Group(new TextBlock("RevokeCNCerts Interactive Setup"), new VStack([.. policyRows])),
+			new Group(new TextBlock("Detected Environment"), new VStack([.. envLines])),
+			new Group(new TextBlock("RevokeCNCerts Policy Options"), new VStack([.. policyRows])),
 			new Group(new TextBlock("Dry-Run Preview"), planPreview),
 			new HStack(previewBtn, applyBtn, cancelBtn));
 
@@ -187,6 +222,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 				var defaults = WizardSelectionModel.ForPreset(PresetChoices[Math.Clamp(lastPresetIdx, 0, PresetChoices.Length - 1)]);
 				hkMoCheck.IsChecked = defaults.IncludeHkMo;
 				localCaCheck.IsChecked = defaults.IncludeLocalCa;
+				globalMaliciousCheck.IsChecked = defaults.IncludeGlobalMalicious;
 				codeSigningSelect.SelectedIndex = defaults.CodeSigning switch {
 					CodeSigningMode.None => 0,
 					CodeSigningMode.All => 2,
@@ -197,7 +233,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 			return done ? TerminalLoopResult.Stop : TerminalLoopResult.Continue;
 		});
 
-		var finalSelection = ReadSelection(presetSelect, hkMoCheck, localCaCheck, expiredCheck, codeSigningSelect);
+		var finalSelection = ReadSelection(presetSelect, hkMoCheck, localCaCheck, globalMaliciousCheck, expiredCheck, codeSigningSelect);
 		return new WizardPromptResult(confirmed, scheduleCheck.IsChecked, finalSelection);
 	}
 
@@ -205,6 +241,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 		Select<string> presetSelect,
 		CheckBox hkMoCheck,
 		CheckBox localCaCheck,
+		CheckBox globalMaliciousCheck,
 		CheckBox expiredCheck,
 		Select<string> codeSigningSelect) {
 		var presetIdx = Math.Clamp(presetSelect.SelectedIndex, 0, PresetChoices.Length - 1);
@@ -219,6 +256,7 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 			Preset = PresetChoices[presetIdx],
 			IncludeHkMo = hkMoCheck.IsChecked,
 			IncludeLocalCa = localCaCheck.IsChecked,
+			IncludeGlobalMalicious = globalMaliciousCheck.IsChecked,
 			IncludeExpired = expiredCheck.IsChecked,
 			CodeSigning = csMode
 		};

@@ -37,6 +37,10 @@ public sealed record RestoreSummary(
 	IReadOnlyList<string> Errors,
 	OwnedLedger UpdatedLedger);
 
+public sealed record EnvironmentSnapshot(
+	IReadOnlyList<TargetInstance> DetectedTargets,
+	IReadOnlyList<string> Warnings);
+
 public sealed class RevocationOrchestrator(
 	IReadOnlyList<ITargetAdapter> adapters,
 	IPrivilegeChecker privilegeChecker,
@@ -45,6 +49,26 @@ public sealed class RevocationOrchestrator(
 	Func<DateTimeOffset>? clock = null) {
 	private readonly string _platformKey = platformKeyOverride ?? PathLayout.GetCurrentPlatformKey();
 	private readonly Func<DateTimeOffset> _clock = clock ?? (static () => DateTimeOffset.UtcNow);
+
+	public EnvironmentSnapshot InspectEnvironment(TargetScope requestedScope, IReadOnlySet<string>? disabledAdapters = null) {
+		var detected = new List<TargetInstance>();
+		var warnings = new List<string>();
+
+		foreach (var adapter in FilterAdapters(targetFilter: null, disabledAdapters)) {
+			foreach (var instance in adapter.Detect(requestedScope)) {
+				detected.Add(instance);
+				if (adapter.Category is TargetCategory.Browser or TargetCategory.App
+					&& adapter.Mode == TargetMode.Mutating) {
+					var probe = adapter.Verify(instance, []);
+					if (probe.Status == VerifyStatus.Unsupported && !string.IsNullOrWhiteSpace(probe.Reason)) {
+						warnings.Add($"{instance.DisplayName}: {probe.Reason}");
+					}
+				}
+			}
+		}
+
+		return new EnvironmentSnapshot(detected, warnings);
+	}
 
 	public PlanSummary Plan(
 		LoadedCatalog catalog,

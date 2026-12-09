@@ -10,6 +10,7 @@ internal static class CommandLineFactory {
 		var app = new CommandApp("revokecncerts", "Cross-platform certificate distrust tool (RevokeChinaCerts successor)") {
 			new HelpOption(),
 			new VersionOption("0.1.0"),
+			new CompletionCommands(),
 			{ "interactive", "Launch interactive setup wizard", v => interactive = v is not null }
 		};
 
@@ -19,6 +20,7 @@ internal static class CommandLineFactory {
 		app.Add(BuildVerifyCommand(runner));
 		app.Add(BuildRestoreCommand(runner));
 		app.Add(BuildDbCommand(runner));
+		app.Add(BuildAllowlistCommand(runner));
 		app.Add(BuildScheduleCommand(runner));
 		app.Add(BuildExportCommand(runner));
 
@@ -38,6 +40,7 @@ internal static class CommandLineFactory {
 		string? preset = null;
 		bool? includeHkMo = null;
 		bool? includeLocalCa = null;
+		bool? includeGlobalMalicious = null;
 		CodeSigningMode? codeSigning = null;
 		bool? includeExpired = null;
 		TargetScope? scope = null;
@@ -51,6 +54,7 @@ internal static class CommandLineFactory {
 			{ "preset=", "Policy preset (balanced|strict|ca-only)", v => preset = v },
 			{ "include-hk-mo", "Include Hong Kong & Macao CAs", v => includeHkMo = v is not null },
 			{ "include-local-ca", "Include local/enterprise CAs", v => includeLocalCa = v is not null },
+			{ "no-global-malicious", "Exclude non-CN known malicious CAs (global_malicious)", v => { if (v is not null) { includeGlobalMalicious = false; } } },
 			{ "code-signing=", "Windows code signing mode (none|intrusive|all)", v => codeSigning = ParseCodeSigning(v) },
 			{ "include-expired", "Include expired medium/low TLS certificates", v => includeExpired = v is not null },
 			{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) },
@@ -64,6 +68,7 @@ internal static class CommandLineFactory {
 			Preset = preset,
 			IncludeHkMo = includeHkMo,
 			IncludeLocalCa = includeLocalCa,
+			IncludeGlobalMalicious = includeGlobalMalicious,
 			CodeSigning = codeSigning,
 			IncludeExpired = includeExpired,
 			Scope = scope,
@@ -80,6 +85,7 @@ internal static class CommandLineFactory {
 		string? preset = null;
 		bool? includeHkMo = null;
 		bool? includeLocalCa = null;
+		bool? includeGlobalMalicious = null;
 		CodeSigningMode? codeSigning = null;
 		bool? includeExpired = null;
 		TargetScope? scope = null;
@@ -95,6 +101,7 @@ internal static class CommandLineFactory {
 			{ "preset=", "Policy preset (balanced|strict|ca-only)", v => preset = v },
 			{ "include-hk-mo", "Include Hong Kong & Macao CAs", v => includeHkMo = v is not null },
 			{ "include-local-ca", "Include local/enterprise CAs", v => includeLocalCa = v is not null },
+			{ "no-global-malicious", "Exclude non-CN known malicious CAs (global_malicious)", v => { if (v is not null) { includeGlobalMalicious = false; } } },
 			{ "code-signing=", "Windows code signing mode (none|intrusive|all)", v => codeSigning = ParseCodeSigning(v) },
 			{ "include-expired", "Include expired medium/low TLS certificates", v => includeExpired = v is not null },
 			{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) },
@@ -110,6 +117,7 @@ internal static class CommandLineFactory {
 			Preset = preset,
 			IncludeHkMo = includeHkMo,
 			IncludeLocalCa = includeLocalCa,
+			IncludeGlobalMalicious = includeGlobalMalicious,
 			CodeSigning = codeSigning,
 			IncludeExpired = includeExpired,
 			Scope = scope,
@@ -237,6 +245,69 @@ internal static class CommandLineFactory {
 		dbCmd.Add(listCmd);
 		dbCmd.Add(checkCmd);
 		return dbCmd;
+	}
+
+	private static Command BuildAllowlistCommand(CommandRunner runner) {
+		var allowCmd = new Command("allowlist", "Manage local certificate/organization allowlist exceptions") { new HelpOption() };
+
+		TargetScope? listScope = null;
+		var listFormat = "text";
+		var listCmd = new Command("list", "List configured allowlist entries") {
+			new HelpOption(),
+			{ "scope=", "Target scope (all|system|user)", v => listScope = ParseScope(v) },
+			{ "format=", "Output format (text|json)", v => listFormat = v ?? "text" }
+		};
+		listCmd.Add((_, _) => ValueTask.FromResult(runner.RunAllowlistList(new AllowlistCommandOptions {
+			Scope = listScope,
+			Format = listFormat
+		})));
+
+		var addShas = new List<string>();
+		var addOrgs = new List<string>();
+		TargetScope? addScope = null;
+		var addCmd = new Command("add", "Add SHA-256 fingerprint(s) or organization name(s) to allowlist") {
+			new HelpOption(),
+			{ "sha256=", "Certificate DER SHA-256 hex fingerprint (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { addShas.Add(v); } } },
+			{ "org=", "Organization name to exempt (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { addOrgs.Add(v); } } },
+			{ "scope=", "Config scope to update (system|user)", v => addScope = ParseScope(v) }
+		};
+		addCmd.Add((_, _) => {
+			var opts = new AllowlistCommandOptions {
+				Sha256 = [.. addShas],
+				Orgs = [.. addOrgs],
+				Scope = addScope
+			};
+			addShas.Clear();
+			addOrgs.Clear();
+			addScope = null;
+			return ValueTask.FromResult(runner.RunAllowlistAdd(opts));
+		});
+
+		var removeShas = new List<string>();
+		var removeOrgs = new List<string>();
+		TargetScope? removeScope = null;
+		var removeCmd = new Command("remove", "Remove SHA-256 fingerprint(s) or organization name(s) from allowlist") {
+			new HelpOption(),
+			{ "sha256=", "Certificate DER SHA-256 hex fingerprint (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { removeShas.Add(v); } } },
+			{ "org=", "Organization name to remove (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { removeOrgs.Add(v); } } },
+			{ "scope=", "Config scope to update (system|user)", v => removeScope = ParseScope(v) }
+		};
+		removeCmd.Add((_, _) => {
+			var opts = new AllowlistCommandOptions {
+				Sha256 = [.. removeShas],
+				Orgs = [.. removeOrgs],
+				Scope = removeScope
+			};
+			removeShas.Clear();
+			removeOrgs.Clear();
+			removeScope = null;
+			return ValueTask.FromResult(runner.RunAllowlistRemove(opts));
+		});
+
+		allowCmd.Add(listCmd);
+		allowCmd.Add(addCmd);
+		allowCmd.Add(removeCmd);
+		return allowCmd;
 	}
 
 	private static Command BuildScheduleCommand(CommandRunner runner) {

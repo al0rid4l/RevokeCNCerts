@@ -599,6 +599,124 @@ internal sealed class CommandRunner(
 		}
 	}
 
+	public int RunAllowlistList(AllowlistCommandOptions options) {
+		try {
+			var scope = options.Scope ?? TargetScope.All;
+			AllowlistConfig effective;
+			string sourceLabel;
+			if (scope == TargetScope.User) {
+				effective = ConfigStore.LoadOrDefault(services.UserPaths.ConfigFile).Allowlist;
+				sourceLabel = $"user ({services.UserPaths.ConfigFile})";
+			}
+			else if (scope == TargetScope.System) {
+				effective = ConfigStore.LoadOrDefault(services.SystemPaths.ConfigFile).Allowlist;
+				sourceLabel = $"system ({services.SystemPaths.ConfigFile})";
+			}
+			else {
+				var sys = ConfigStore.LoadOrDefault(services.SystemPaths.ConfigFile).Allowlist;
+				var usr = ConfigStore.LoadOrDefault(services.UserPaths.ConfigFile).Allowlist;
+				effective = ConfigStore.MergeAllowlists(sys, usr);
+				sourceLabel = $"effective union (system + user)";
+			}
+
+			if (IsJson(options.Format)) {
+				stdOut.WriteLine(JsonSerializer.Serialize(effective, CoreJsonContext.Default.AllowlistConfig));
+			}
+			else {
+				stdOut.WriteLine($"Allowlist [{sourceLabel}]:");
+				stdOut.WriteLine($"  SHA-256 ({effective.Sha256.Count}):");
+				foreach (var sha in effective.Sha256) {
+					stdOut.WriteLine($"    - {sha}");
+				}
+
+				stdOut.WriteLine($"  Organizations ({effective.Orgs.Count}):");
+				foreach (var org in effective.Orgs) {
+					stdOut.WriteLine($"    - {org}");
+				}
+			}
+
+			return ExitCodes.Ok;
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration JSON error: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+	}
+
+	public int RunAllowlistAdd(AllowlistCommandOptions options) =>
+		MutateAllowlist(options, isAdd: true);
+
+	public int RunAllowlistRemove(AllowlistCommandOptions options) =>
+		MutateAllowlist(options, isAdd: false);
+
+	private int MutateAllowlist(AllowlistCommandOptions options, bool isAdd) {
+		try {
+			if (options.Sha256.Count == 0 && options.Orgs.Count == 0) {
+				return Fail("Specify at least one --sha256 or --org value.");
+			}
+
+			var normalizedShas = new List<string>(options.Sha256.Count);
+			foreach (var raw in options.Sha256) {
+				var hex = raw.Trim().Replace(":", "", StringComparison.Ordinal).ToLowerInvariant();
+				if (hex.Length != 64 || !hex.All(Uri.IsHexDigit)) {
+					return Fail($"Invalid SHA-256 fingerprint '{raw}': expected 64 hexadecimal characters.");
+				}
+
+				normalizedShas.Add(hex);
+			}
+
+			var normalizedOrgs = options.Orgs
+				.Select(static o => o.Trim())
+				.Where(static o => o.Length > 0)
+				.ToList();
+
+			var scope = ResolveEffectiveScope(options.Scope);
+			var isUserScope = scope == TargetScope.User;
+			if (!isUserScope && !services.PrivilegeChecker.IsElevated()) {
+				stdErr.WriteLine("Elevation required: modifying system allowlist requires administrator / root privileges (or pass --scope user).");
+				return ExitCodes.ElevationRequired;
+			}
+
+			var paths = isUserScope ? services.UserPaths : services.SystemPaths;
+			var cfg = ConfigStore.LoadOrDefault(paths.ConfigFile);
+			var shaSet = new HashSet<string>(cfg.Allowlist.Sha256, StringComparer.OrdinalIgnoreCase);
+			var orgSet = new HashSet<string>(cfg.Allowlist.Orgs, StringComparer.OrdinalIgnoreCase);
+
+			var changed = 0;
+			foreach (var sha in normalizedShas) {
+				if (isAdd ? shaSet.Add(sha) : shaSet.Remove(sha)) {
+					changed++;
+				}
+			}
+
+			foreach (var org in normalizedOrgs) {
+				if (isAdd ? orgSet.Add(org) : orgSet.Remove(org)) {
+					changed++;
+				}
+			}
+
+			var updatedAllowlist = new AllowlistConfig(
+				[.. shaSet.OrderBy(static s => s, StringComparer.OrdinalIgnoreCase)],
+				[.. orgSet.OrderBy(static o => o, StringComparer.OrdinalIgnoreCase)]);
+			services.ConfigStore.Save(paths.ConfigFile, cfg with { Allowlist = updatedAllowlist }, isUserScope);
+
+			var verb = isAdd ? "Added" : "Removed";
+			stdOut.WriteLine($"{verb} {changed} allowlist item(s) in {paths.ConfigFile} (total: {updatedAllowlist.Sha256.Count} sha256, {updatedAllowlist.Orgs.Count} orgs).");
+			return ExitCodes.Ok;
+		}
+		catch (JsonException ex) {
+			return Fail($"Configuration JSON error: {ex.Message}");
+		}
+		catch (IOException ex) {
+			return Fail($"I/O error: {ex.Message}");
+		}
+		catch (UnauthorizedAccessException ex) {
+			return Fail($"Permission denied: {ex.Message}");
+		}
+	}
+
 	private void ApplyBrowserPolicySetting(bool forceBrowserPolicy) {
 		if (services.BrowserPolicyOptions is not null) {
 			services.BrowserPolicyOptions.ForceBrowserPolicy = forceBrowserPolicy;
