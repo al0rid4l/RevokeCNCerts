@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# / `.NET 11.0` (`PublishAot=true`, `TrimMode=full`, `InvariantGlobalization=true`), .NET BCL (`System.Security.Cryptography`, `X509Store`, `System.Text.Json` Source Gen, `System.Xml.Linq`), `RestFetch.Core` (0.3.0), `XenoAtom.CommandLine` (2.1.0), `XenoAtom.Terminal.UI` (3.12.0), `xunit.v3` (4.0.4).
 
-**Spec:** [docs/superpowers/specs/2026-12-08-revokecncerts-design.md](file:///c:/Codes/RevokeCNCerts/docs/superpowers/specs/2026-12-08-revokecncerts-design.md) · **Glossary:** [GLOSSARY.md](file:///c:/Codes/RevokeCNCerts/GLOSSARY.md) · **ADRs:** `docs/adr/0001..0005`
+**Spec:** [docs/superpowers/specs/2026-12-08-revokecncerts-design.md](../specs/2026-12-08-revokecncerts-design.md) · **Glossary:** [GLOSSARY.md](../../../GLOSSARY.md) · **ADRs:** `docs/adr/0001..0005`
 
 ## Global Constraints
 

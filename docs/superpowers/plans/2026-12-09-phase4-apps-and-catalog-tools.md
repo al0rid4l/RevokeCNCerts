@@ -30,10 +30,13 @@ src/
     ├── Cli/Phase4CliIntegrationTests.cs
     └── Tools/CatalogBuilderToolTests.cs
 tools/
-├── build_catalog.py                        # Full CCADB CSV (Country + Owner + spki_sha256 correlation) -> signed catalog
-├── generate_signing_key.py                 # NIST P-256 ECDSA keypair generator
+├── BuildCatalog.cs                         # .NET 11 file-based app: Mozilla CCADB PEM CSVs (Country + Owner + spki_sha256) -> signed catalog + catalog.zip
+├── CcadbRules.cs                           # ASN.1 DER country extractor, word-boundary owner rules, RFC 4180 CSV reader
+├── GenerateSigningKey.cs                   # .NET 11 file-based app: pure BCL NIST P-256 ECDSA keypair generator
 └── README.md                               # Maintainer workflow & self-hosted signing guide
 ```
+
+> **Post-implementation note:** `tools/` was initially drafted in Python + OpenSSL CLI and subsequently migrated to zero-dependency `.NET 11` File-Based C# Apps (`BuildCatalog.cs`, `CcadbRules.cs`, `GenerateSigningKey.cs`) consuming Mozilla's three live PEM CSV endpoints (`Included`, `Removed`, `PublicAllIntermediate`) and emitting `catalog.zip` for flat GitHub Releases (`catalog-latest`).
 
 ---
 

@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# / `.NET 11.0` (`PublishAot=true`, `TrimMode=full`, `InvariantGlobalization=true`), `Microsoft.Data.Sqlite` (`11.0.0`), .NET BCL (`System.Formats.Asn1`, `System.Security.Cryptography`, `Microsoft.Win32.Registry`, `System.Xml.Linq`), `xunit.v3` (`4.0.4`).
 
-**Spec:** [docs/superpowers/specs/2026-12-08-revokecncerts-design.md](file:///c:/Codes/RevokeCNCerts/docs/superpowers/specs/2026-12-08-revokecncerts-design.md) · **Glossary:** [GLOSSARY.md](file:///c:/Codes/RevokeCNCerts/GLOSSARY.md) · **ADRs:** `docs/adr/0001`, `docs/adr/0004`, `docs/adr/0005`
+**Spec:** [docs/superpowers/specs/2026-12-08-revokecncerts-design.md](../specs/2026-12-08-revokecncerts-design.md) · **Glossary:** [GLOSSARY.md](../../../GLOSSARY.md) · **ADRs:** `docs/adr/0001`, `docs/adr/0004`, `docs/adr/0005`
 
 ## Global Constraints
 

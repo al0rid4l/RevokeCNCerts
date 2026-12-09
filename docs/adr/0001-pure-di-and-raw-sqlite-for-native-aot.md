@@ -4,7 +4,7 @@ RevokeCNCerts is a short-lived, privileged CLI compiled with `.NET NativeAOT` (`
 
 ## Considered Options
 
-- **Microsoft.Extensions.DependencyInjection**: Adds trimming/reflection surface and binary size for a small static graph of ~7 engines and ~15 adapters with no HTTP request scopes.
+- **Microsoft.Extensions.DependencyInjection**: Adds trimming/reflection surface and binary size for a small static graph of ~10 engines and 25 adapters with no HTTP request scopes.
 - **EF Core / Dapper**: EF Core adds substantial NativeAOT size/limitations; classic Dapper relies on runtime IL emit (AOT-incompatible); and NSS `cert9.db` stores PKCS#11 integer/BLOB columns (`a0`, `a81`, `a101`) that do not map cleanly to an ORM model.
 
 ## Consequences
