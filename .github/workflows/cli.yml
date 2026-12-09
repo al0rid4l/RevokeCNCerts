@@ -1,0 +1,278 @@
+name: Test & CLI Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_suffix:
+        description: 'Optional SemVer prerelease suffix (e.g. preview.1) for test packaging'
+        required: false
+        default: ''
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - 'src/RevokeCNCerts.Core/**'
+      - 'src/RevokeCNCerts.Engines/**'
+      - 'src/RevokeCNCerts.Adapters/**'
+      - 'src/RevokeCNCerts.Cli/**'
+      - 'src/RevokeCNCerts.Tests/**'
+      - 'tools/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - '.editorconfig'
+      - 'global.json'
+      - '.github/workflows/cli.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/RevokeCNCerts.Core/**'
+      - 'src/RevokeCNCerts.Engines/**'
+      - 'src/RevokeCNCerts.Adapters/**'
+      - 'src/RevokeCNCerts.Cli/**'
+      - 'src/RevokeCNCerts.Tests/**'
+      - 'tools/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - '.editorconfig'
+      - 'global.json'
+      - '.github/workflows/cli.yml'
+
+env:
+  CI: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-15
+            rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use Cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/packages.lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Run Unit & Integration Tests
+        run: dotnet test --project src/RevokeCNCerts.Tests/RevokeCNCerts.Tests.csproj -c Release
+
+  pack-cli:
+    name: Pack revokecncerts (${{ matrix.rid }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            pack_pointer: false
+            linux_aot_deps: false
+          - os: macos-15
+            rid: osx-arm64
+            pack_pointer: false
+            linux_aot_deps: false
+          - os: ubuntu-latest
+            rid: linux-x64
+            pack_pointer: true
+            linux_aot_deps: true
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+            pack_pointer: false
+            linux_aot_deps: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use Cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/packages.lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Install Linux Native AOT Prerequisites
+        if: matrix.linux_aot_deps
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+
+      - name: Pack Native AOT Tool Package
+        shell: bash
+        env:
+          VERSION_SUFFIX: ${{ inputs.version_suffix }}
+        run: |
+          set -euo pipefail
+          BASE_ARGS=(pack -c Release -p:RestoreLockedMode=false -o ./artifacts/nupkgs)
+          if [ -n "$VERSION_SUFFIX" ]; then
+            BASE_ARGS+=(--version-suffix "$VERSION_SUFFIX")
+          fi
+
+          if [ "${{ matrix.pack_pointer }}" = "true" ]; then
+            # On linux-x64: outer pack produces both the RID-agnostic pointer package
+            # and the host-native linux-x64 AOT package; then pack the portable 'any' fallback.
+            dotnet "${BASE_ARGS[@]}" src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
+            dotnet "${BASE_ARGS[@]}" -r any src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
+          else
+            dotnet "${BASE_ARGS[@]}" -r "${{ matrix.rid }}" src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
+          fi
+
+          ls -lh ./artifacts/nupkgs
+
+      - name: Upload Tool Packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: revokecncerts-nupkg-${{ matrix.rid }}
+          path: ./artifacts/nupkgs/*.nupkg
+          if-no-files-found: error
+
+  verify-tool-install:
+    name: Verify dotnet tool install (${{ matrix.rid }})
+    needs: pack-cli
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-15
+            rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Download All Tool Packages into Combined Local Feed
+        uses: actions/download-artifact@v8
+        with:
+          pattern: revokecncerts-nupkg-*
+          merge-multiple: true
+          path: ./feed
+
+      - name: Verify Feed Completeness, Install & Smoke-Test Native CLI
+        shell: bash
+        env:
+          VERSION_SUFFIX: ${{ inputs.version_suffix }}
+          TARGET_RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          echo "=== Combined local NuGet feed ==="
+          ls -lh ./feed
+
+          # Ensure pointer + any + all 4 native RID packages are present
+          for expected in \
+            "RevokeCNCerts.[0-9]*.nupkg" \
+            "RevokeCNCerts.any.*.nupkg" \
+            "RevokeCNCerts.win-x64.*.nupkg" \
+            "RevokeCNCerts.osx-arm64.*.nupkg" \
+            "RevokeCNCerts.linux-x64.*.nupkg" \
+            "RevokeCNCerts.linux-arm64.*.nupkg"; do
+            if ! compgen -G "./feed/$expected" > /dev/null; then
+              echo "ERROR: Missing expected package matching $expected"
+              exit 1
+            fi
+          done
+
+          INSTALL_ARGS=(tool install RevokeCNCerts --add-source ./feed --tool-path ./tool)
+          if [ -n "$VERSION_SUFFIX" ]; then
+            INSTALL_ARGS+=(--prerelease)
+          fi
+          dotnet "${INSTALL_ARGS[@]}"
+
+          # Verify dotnet resolved the native RID package (not 'any')
+          if ! compgen -G "./tool/.store/revokecncerts/*/revokecncerts.$TARGET_RID" > /dev/null; then
+            echo "ERROR: Expected native RID package revokecncerts.$TARGET_RID in tool store"
+            find ./tool/.store -maxdepth 4
+            exit 1
+          fi
+
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            CLI="./tool/revokecncerts.cmd"
+            PY="python"
+          else
+            CLI="./tool/revokecncerts"
+            PY="python3"
+          fi
+
+          echo "=== revokecncerts --version ==="
+          "$CLI" --version
+
+          echo "=== revokecncerts --help ==="
+          "$CLI" --help
+
+          echo "=== revokecncerts read-only verify smoke test ==="
+          TMP_SMOKE="./ci-smoke-tmp"
+          rm -rf "$TMP_SMOKE"
+          mkdir -p "$TMP_SMOKE"
+          trap 'rm -rf "$TMP_SMOKE"' EXIT
+
+          MSYS_NO_PATHCONV=1 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+            -nodes -keyout "$TMP_SMOKE/cn.key" -out "$TMP_SMOKE/cn.pem" -days 365 \
+            -subj "/C=CN/O=CFCA/CN=CI Smoke CN Root" 2>/dev/null
+
+          "$PY" - "$TMP_SMOKE/cn.pem" "$TMP_SMOKE/ccadb.csv" <<'PYEOF'
+          import csv, sys
+          pem = open(sys.argv[1], "r", encoding="utf-8").read().strip()
+          with open(sys.argv[2], "w", encoding="utf-8", newline="") as f:
+              w = csv.writer(f)
+              w.writerow(["CA Owner", "Certificate Name", "Certificate Record Type", "Revocation Status", "PEM Info"])
+              w.writerow(["CFCA", "CI Smoke CN Root", "Root Certificate", "Not Revoked", f"'{pem}'"])
+          PYEOF
+
+          "$PY" tools/generate_signing_key.py --private-out "$TMP_SMOKE/sign.key" --public-out "$TMP_SMOKE/sign.pub"
+          "$PY" tools/build_catalog.py \
+            --ccadb-csv "$TMP_SMOKE/ccadb.csv" \
+            --serial 1 \
+            --version 2026.12.09 \
+            --key-id ci-smoke-1 \
+            --signing-key "$TMP_SMOKE/sign.key" \
+            --output "$TMP_SMOKE/cat"
+
+          set +e
+          "$CLI" verify --catalog "$TMP_SMOKE/cat"
+          VERIFY_EXIT=$?
+          set -e
+          echo "verify exit code: $VERIFY_EXIT"
+          if [ "$VERIFY_EXIT" -ne 0 ] && [ "$VERIFY_EXIT" -ne 2 ]; then
+            echo "ERROR: Expected exit code 0 or 2 from read-only verify, got $VERIFY_EXIT"
+            exit 1
+          fi
+          echo "Verified native revokecncerts ($TARGET_RID) successfully!"
