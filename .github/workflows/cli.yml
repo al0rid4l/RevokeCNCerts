@@ -240,6 +240,9 @@ jobs:
           echo "=== revokecncerts --help ==="
           "$CLI" --help
 
+          echo "=== revokecncerts completion bash ==="
+          "$CLI" completion bash | head -n 5
+
           echo "=== revokecncerts read-only verify smoke test ==="
           TMP_SMOKE="./ci-smoke-tmp"
           rm -rf "$TMP_SMOKE"

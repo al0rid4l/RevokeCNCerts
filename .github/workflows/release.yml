@@ -36,7 +36,7 @@ env:
 
 permissions:
   id-token: write
-  contents: read
+  contents: write
 
 jobs:
   release:
@@ -223,6 +223,38 @@ jobs:
           path: ./artifacts/nupkgs/*.nupkg
           if-no-files-found: error
 
+      - name: Publish & Archive Standalone NativeAOT Binary (${{ matrix.rid }})
+        shell: bash
+        env:
+          TARGET_RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          STAGE="./standalone-stage/revokecncerts-$TARGET_RID"
+          mkdir -p "$STAGE" ./artifacts/standalone
+
+          dotnet publish -c Release -r "$TARGET_RID" -p:RestoreLockedMode=false \
+            -o "$STAGE" src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
+
+          # Strip debug symbols and XML docs while preserving native executable and SQLite native library.
+          rm -f "$STAGE"/*.pdb "$STAGE"/*.dbg "$STAGE"/*.xml
+          cp README.md LICENSE "$STAGE/"
+          ls -lh "$STAGE"
+
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            pwsh -NoProfile -Command "Compress-Archive -Path '$STAGE' -DestinationPath './artifacts/standalone/revokecncerts-$TARGET_RID.zip' -Force"
+          else
+            tar -czf "./artifacts/standalone/revokecncerts-$TARGET_RID.tar.gz" -C "./standalone-stage" "revokecncerts-$TARGET_RID"
+          fi
+
+          ls -lh ./artifacts/standalone
+
+      - name: Upload Standalone NativeAOT Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: revokecncerts-standalone-${{ matrix.rid }}
+          path: ./artifacts/standalone/revokecncerts-*
+          if-no-files-found: error
+
   verify-cli:
     name: Verify revokecncerts install (${{ matrix.rid }})
     needs: pack-cli
@@ -331,3 +363,47 @@ jobs:
             echo "Pushing pointer package: $pkg"
             dotnet nuget push "$pkg" --skip-duplicate -k "$NUGET_TOKEN" -s https://api.nuget.org/v3/index.json
           done
+
+  publish-github-release:
+    name: Publish Standalone Archives to GitHub Releases
+    needs: verify-cli
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download All Standalone Archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: revokecncerts-standalone-*
+          merge-multiple: true
+          path: ./gh-release-assets
+
+      - name: Verify All 4 Archives & Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ./gh-release-assets
+          for expected in \
+            "revokecncerts-win-x64.zip" \
+            "revokecncerts-osx-arm64.tar.gz" \
+            "revokecncerts-linux-x64.tar.gz" \
+            "revokecncerts-linux-arm64.tar.gz"; do
+            if [ ! -f "$expected" ]; then
+              echo "ERROR: Missing standalone archive $expected"
+              exit 1
+            fi
+          done
+          sha256sum revokecncerts-* > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+
+      - name: Upload Standalone Archives to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" ./gh-release-assets/* --clobber
