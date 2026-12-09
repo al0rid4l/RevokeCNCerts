@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires .NET 11+ (net11.0) and C# with Roslyn source generators. Fully compatible with Native AOT (PublishAot=true, JsonSerializerIsReflectionEnabledByDefault=false) and full IL trimming.
 metadata:
   author: RestFetch
-  version: "0.3.0"
+  version: "0.3.1"
   repository: https://github.com/TeyvatNoah/RestFetch
 ---
 
@@ -159,6 +159,7 @@ Supports `Task`, `ValueTask`, `Task<T>`, `ValueTask<T>`, `IAsyncEnumerable<T>`, 
 |---|---|
 | `Task` / `ValueTask` | Validates status code, discards body, disposes response. |
 | `string` | Reads plain text (`204`/empty returns `""`). |
+| `byte[]` | Reads raw binary bytes via `ResponseBodyDeserializer.ByteArray` (any `Content-Type`; `204`/empty returns `[]`; underlying response is disposed automatically before returning). |
 | `T` / `T?` (POCO/record) | Deserializes `application/json` / `*+json`. `Task<T?>` returns `null` on `204 No Content` or JSON `null`. **Non-nullable `Task<T>` throws `ReturnTypeException` on `204` or `null`** unless `[Response(SkipNullableCheck = true)]` (which returns `default!`). |
 | `JsonNode` / `JsonDocument` | DOM parsing. **Caller must dispose `JsonDocument`.** |
 | `Stream` | Returns `ResponseStream`; disposing the stream also disposes the underlying response. |

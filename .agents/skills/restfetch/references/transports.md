@@ -99,7 +99,7 @@ services.AddKeyedHyperRestFetchApi<IUsersContract, FastUsersApi>(
 > - `[Body]` on `HyperProxy` and `ImpersonateProxy` automatically handles `string`, `byte[]`, `ReadOnlyMemory<byte>`, `Stream`, `IStreamFactory`, `FileInfo`/`RestFetchFileInfo` (multipart), `JsonBody<T>`, and JSON POCOs; only `application/x-www-form-urlencoded` requires explicit `[Body<HyperRequestBodySerializer.Form>]` / `[Body<ImpersonateRequestBodySerializer.Form>]`.
 
 ### `HyperResponse`, `HyperRequestBody` & `HyperTransportException`
-- `HyperResponse` (`IDisposable`): `StatusCode`, `IsSuccessStatusCode`, `IsStreaming`, `Version`, `ReasonPhrase`, `BodyLength`, `HeaderCount`, `ContentType`, `MediaType`, `ContentLength`, zero-copy `ReadOnlySpan<byte> BodySpan` (valid until `Dispose()`), `TryGetHeaderValue(string)`, `SnapshotHeaders()`, `ReadAsString()`, `ReadAsStringAsync(ct)`, `AsStream()`.
+- `HyperResponse` (`IDisposable`): `StatusCode`, `IsSuccessStatusCode`, `IsStreaming`, `Version`, `ReasonPhrase`, `BodyLength`, `HeaderCount`, `ContentType`, `MediaType`, `ContentLength`, zero-copy `ReadOnlySpan<byte> BodySpan` (valid until `Dispose()`), `TryGetHeaderValue(string)`, `SnapshotHeaders()`, `ReadAsString()`, `ReadAsStringAsync(ct)`, `ReadAsByteArray()`, `ReadAsByteArrayAsync(ct)`, `AsStream()`.
 - `HyperRequestBody` (`IDisposable`): pooled buffer (`FromString(text, contentType)`, `FromBytes(bytes, contentType)`).
 - `HyperTransportException : HttpRequestException`: exposes native `ErrorCode`.
 
@@ -190,7 +190,7 @@ To integrate any custom transport (mock proxy for tests, custom FFI, gRPC/IPC br
 	ExceptionFactory = typeof(MyExceptionFactory),
 	RetryPredicate = typeof(MyRetryPredicate),
 	BodySerializer = typeof(MyRequestBodySerializer),
-	ResponseDeserializer = typeof(MyResponseDeserializer))] // suite with nested Stream/PlainText/JsonNode/JsonDocument/Json/ApiResponse/AsyncEnumerable or single IResponseBodyDeserializer<TMyResponse>
+	ResponseDeserializer = typeof(MyResponseDeserializer))] // suite with nested Stream/PlainText/ByteArray/JsonNode/JsonDocument/Json/ApiResponse/AsyncEnumerable or single IResponseBodyDeserializer<TMyResponse>
 public sealed class MyProxy(string? baseAddress): IHttpClientProxy<MyProxy, MyResponse> {
 	public string? BaseAddress { get; set; } = baseAddress;
 	public object? Options { get; init; }
