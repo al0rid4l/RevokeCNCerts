@@ -79,6 +79,10 @@ jobs:
               - '.github/workflows/lint.yml'
             Tools:
               - 'tools/**'
+              - 'src/RevokeCNCerts.Core/**'
+              - 'Directory.Build.props'
+              - 'Directory.Packages.props'
+              - '.editorconfig'
               - '.github/workflows/lint.yml'
 
       - name: Build Core
@@ -97,6 +101,8 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Cli == 'true'
         run: dotnet build -c Release --no-restore src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
 
-      - name: Lint Python Catalog Tools
+      - name: Build C# Catalog Tools
         if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Tools == 'true'
-        run: python3 -m py_compile tools/ccadb_rules.py tools/build_catalog.py tools/generate_signing_key.py
+        run: |
+          dotnet build -c Release tools/GenerateSigningKey.cs
+          dotnet build -c Release tools/BuildCatalog.cs

@@ -24,14 +24,9 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 
 	[Fact]
 	public async Task BuildCatalogScriptCorrelatesCrossSignedSpkiExcludesTaiwanAndPassesCSharpVerification() {
-		var pythonExe = FindPython();
-		if (pythonExe is null) {
-			return;
-		}
-
 		var repoRoot = FindRepoRoot();
-		var genKeyScript = Path.Combine(repoRoot, "tools", "generate_signing_key.py");
-		var buildScript = Path.Combine(repoRoot, "tools", "build_catalog.py");
+		var genKeyScript = Path.Combine(repoRoot, "tools", "GenerateSigningKey.cs");
+		var buildScript = Path.Combine(repoRoot, "tools", "BuildCatalog.cs");
 		Assert.True(File.Exists(genKeyScript));
 		Assert.True(File.Exists(buildScript));
 
@@ -64,26 +59,28 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 		AppendCsvRow(sb, "Chunghwa Telecom", "ePKI Root", "Root Certificate", "Not Revoked", twRoot.Pem);
 		File.WriteAllText(csvPath, sb.ToString(), new UTF8Encoding(false));
 
-		// 2. Generate ECDSA P-256 signing keypair using tools/generate_signing_key.py
+		// 2. Generate ECDSA P-256 signing keypair using tools/GenerateSigningKey.cs
 		var privKey = Path.Combine(_tempRoot, "priv.pem");
 		var pubKey = Path.Combine(_tempRoot, "pub.pem");
-		var keyRes = ProcessRunner.Instance.Run(pythonExe, [genKeyScript, "--private-out", privKey, "--public-out", pubKey]);
-		Assert.True(keyRes.ExitCode == 0, $"generate_signing_key.py failed: {keyRes.StdErr} {keyRes.StdOut}");
+		var keyRes = ProcessRunner.Instance.Run("dotnet", [genKeyScript, "--", "--private-out", privKey, "--public-out", pubKey], repoRoot);
+		Assert.True(keyRes.ExitCode == 0, $"GenerateSigningKey.cs failed: {keyRes.StdErr} {keyRes.StdOut}");
 
-		// 3. Build signed catalog using tools/build_catalog.py
+		// 3. Build signed catalog using tools/BuildCatalog.cs
 		var catalogOut = Path.Combine(_tempRoot, "out-catalog");
 		var buildRes = ProcessRunner.Instance.Run(
-			pythonExe,
+			"dotnet",
 			[
 				buildScript,
+				"--",
 				"--ccadb-csv", csvPath,
 				"--serial", "7",
 				"--version", "2026.12.09",
 				"--key-id", "selfhosted-test-1",
 				"--signing-key", privKey,
 				"--output", catalogOut
-			]);
-		Assert.True(buildRes.ExitCode == 0, $"build_catalog.py failed: {buildRes.StdErr} {buildRes.StdOut}");
+			],
+			repoRoot);
+		Assert.True(buildRes.ExitCode == 0, $"BuildCatalog.cs failed: {buildRes.StdErr} {buildRes.StdOut}");
 
 		// 4. Verify using REAL C# CatalogSignatureVerifier + CatalogLoader!
 		var manifestBytes = File.ReadAllBytes(Path.Combine(catalogOut, "release-manifest.json"));
@@ -153,13 +150,8 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 
 	[Fact]
 	public void BuildCatalogHandlesRfc2253EscapesWordBoundariesAndMozillaTrustFilters() {
-		var pythonExe = FindPython();
-		if (pythonExe is null) {
-			return;
-		}
-
 		var repoRoot = FindRepoRoot();
-		var buildScript = Path.Combine(repoRoot, "tools", "build_catalog.py");
+		var buildScript = Path.Combine(repoRoot, "tools", "BuildCatalog.cs");
 
 		// 1. Multi-valued RDN containing C=TW (O=TWCA+C=TW) built directly in DER for cross-platform parity -> MUST be excluded!
 		var multiRdnTw = EphemeralCertFactory.CreateRootCa(BuildMultiValuedRdnTaiwanSubject());
@@ -190,15 +182,17 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 
 		var catalogOut = Path.Combine(_tempRoot, "out-filters");
 		var buildRes = ProcessRunner.Instance.Run(
-			pythonExe,
+			"dotnet",
 			[
 				buildScript,
+				"--",
 				"--ccadb-csv", csvPath,
 				"--serial", "9",
 				"--version", "2026.12.09",
 				"--output", catalogOut
-			]);
-		Assert.True(buildRes.ExitCode == 0, $"build_catalog.py failed: {buildRes.StdErr} {buildRes.StdOut}");
+			],
+			repoRoot);
+		Assert.True(buildRes.ExitCode == 0, $"BuildCatalog.cs failed: {buildRes.StdErr} {buildRes.StdOut}");
 
 		var loaded = CatalogLoader.LoadAndVerify(catalogOut);
 		Assert.DoesNotContain(loaded.Entries, e => e.Metadata.Sha256 == multiRdnTw.Sha256);
@@ -270,22 +264,6 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 		}
 
 		throw new InvalidOperationException("Repository root not found.");
-	}
-
-	private static string? FindPython() {
-		string[] names = OperatingSystem.IsWindows() ? ["python.exe", "python3.exe"] : ["python3", "python"];
-		var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-		foreach (var part in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)) {
-			var dir = part.Trim().Trim('"');
-			foreach (var name in names) {
-				var full = Path.Combine(dir, name);
-				if (File.Exists(full)) {
-					return full;
-				}
-			}
-		}
-
-		return null;
 	}
 
 	public void Dispose() {

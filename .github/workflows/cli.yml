@@ -228,10 +228,8 @@ jobs:
 
           if [ "$RUNNER_OS" = "Windows" ]; then
             CLI="./tool/revokecncerts.cmd"
-            PY="python"
           else
             CLI="./tool/revokecncerts"
-            PY="python3"
           fi
 
           echo "=== revokecncerts --version ==="
@@ -253,17 +251,15 @@ jobs:
             -nodes -keyout "$TMP_SMOKE/cn.key" -out "$TMP_SMOKE/cn.pem" -days 365 \
             -subj "/C=CN/O=CFCA/CN=CI Smoke CN Root" 2>/dev/null
 
-          "$PY" - "$TMP_SMOKE/cn.pem" "$TMP_SMOKE/ccadb.csv" <<'PYEOF'
-          import csv, sys
-          pem = open(sys.argv[1], "r", encoding="utf-8").read().strip()
-          with open(sys.argv[2], "w", encoding="utf-8", newline="") as f:
-              w = csv.writer(f)
-              w.writerow(["CA Owner", "Certificate Name", "Certificate Record Type", "Revocation Status", "PEM Info"])
-              w.writerow(["CFCA", "CI Smoke CN Root", "Root Certificate", "Not Revoked", f"'{pem}'"])
-          PYEOF
+          {
+            printf 'CA Owner,Certificate Name,Certificate Record Type,Revocation Status,PEM Info\n'
+            printf '"CFCA","CI Smoke CN Root","Root Certificate","Not Revoked","\x27'
+            cat "$TMP_SMOKE/cn.pem"
+            printf '\x27"\n'
+          } > "$TMP_SMOKE/ccadb.csv"
 
-          "$PY" tools/generate_signing_key.py --private-out "$TMP_SMOKE/sign.key" --public-out "$TMP_SMOKE/sign.pub"
-          "$PY" tools/build_catalog.py \
+          dotnet tools/GenerateSigningKey.cs -- --private-out "$TMP_SMOKE/sign.key" --public-out "$TMP_SMOKE/sign.pub"
+          dotnet tools/BuildCatalog.cs -- \
             --ccadb-csv "$TMP_SMOKE/ccadb.csv" \
             --serial 1 \
             --version 2026.12.09 \
