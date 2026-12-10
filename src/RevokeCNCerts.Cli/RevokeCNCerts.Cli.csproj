@@ -3,7 +3,7 @@
 	<!-- 通用配置 -->
 	<PropertyGroup>
 		<!-- 包信息 -->
-		<Version>0.1.0</Version>
+		<Version>0.1.1</Version>
 		<!-- 项目类型,DotnetTool,Dependency -->
 		<PackageType>DotnetTool</PackageType>
 		<PackAsTool>true</PackAsTool>

@@ -142,8 +142,8 @@
       "revokecncerts.adapters": {
         "type": "Project",
         "dependencies": {
-          "RevokeCNCerts.Core": "[0.1.0, )",
-          "RevokeCNCerts.Engines": "[0.1.0, )"
+          "RevokeCNCerts.Core": "[0.1.1, )",
+          "RevokeCNCerts.Engines": "[0.1.1, )"
         }
       },
       "revokecncerts.core": {
@@ -153,7 +153,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[11.0.0, )",
-          "RevokeCNCerts.Core": "[0.1.0, )",
+          "RevokeCNCerts.Core": "[0.1.1, )",
           "ZString": "[2.6.0, )"
         }
       },
