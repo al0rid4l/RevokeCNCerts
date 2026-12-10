@@ -2,7 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<PackageId>RevokeCNCerts.Engines</PackageId>
-		<Version>0.1.1</Version>
+		<Version>0.1.2</Version>
 		<Title>RevokeCNCerts.Engines</Title>
 		<PackageType>Dependency</PackageType>
 		<Description>RevokeCNCerts Engines</Description>
