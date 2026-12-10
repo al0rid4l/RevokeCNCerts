@@ -9,7 +9,6 @@
 		<PackageVersion Include="XenoAtom.CommandLine" Version="2.1.0" />
 		<PackageVersion Include="XenoAtom.Terminal.UI" Version="3.12.0" />
 		<PackageVersion Include="xunit.v3" Version="4.0.4" />
-		<PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
 		<PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
 		<PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
   </ItemGroup>

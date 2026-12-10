@@ -1,73 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- 通用配置 -->
 	<PropertyGroup>
-		<!-- 包信息 -->
 		<Version>0.1.1</Version>
-		<!-- <Description>TODO</Description> -->
-
-		<!-- <TargetFrameworks>net11.0;netstandard2.1;</TargetFrameworks> -->
 		<IsPackable>false</IsPackable>
 		<IsTestProject>true</IsTestProject>
-    <!-- 输出exe,dll文件名 -->
-    <!-- <AssemblyName>$(Exefile)</AssemblyName> -->
 		<OutputType>Exe</OutputType>
-		<!-- 输出目录 -->
-	  <!-- <OutputPath>Test\</OutputPath> -->
-
-		<!-- TODO 在构建时执行代码风格检查,对于依赖了源生成器的项目应该关闭否则导致源生成器生成的代码构建不通过 -->
-		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-
-    <!-- T4模板 -->
-    <!-- <TransformOnBuild>True</TransformOnBuild>
-    <TransformOutOfDateOnly>True</TransformOutOfDateOnly> -->
 	</PropertyGroup>
 
-	<!-- Debug配置 -->
-	<!-- <PropertyGroup Condition="'$(Configuration)'=='' Or '$(Configuration)'=='DEBUG' Or '$(Configuration)'=='Debug'">
-		pdb文件位置和名称
-		<PdbFile>$(Exefile)</PdbFile>
-	</PropertyGroup> -->
-
-	<!-- Release配置 -->
 	<PropertyGroup Condition="'$(Configuration)'=='RELEASE' Or '$(Configuration)'=='Release'">
-		<!-- output target -->
 		<!-- NOTE: 不要在这里写 anycpu: dotnet test 会把它当成平台名, 报 "Invalid platform type: anycpu" -->
 		<PlatformTarget Condition="'$(Arch)'=='x64'">x64</PlatformTarget>
 		<PlatformTarget Condition="'$(Arch)'=='x86'">x86</PlatformTarget>
 		<PlatformTarget Condition="'$(Arch)'=='arm'">ARM</PlatformTarget>
 		<PlatformTarget Condition="'$(Arch)'=='arm64'">ARM64</PlatformTarget>
-
-		<!-- 生成调试信息 -->
-		<!-- pdb文件位置和名称 -->
-		<!-- <PdbFile>$(Exefile)</PdbFile> -->
 	</PropertyGroup>
-
-	<Target Name="MSBuildLog" AfterTargets="Build">
-		<Message Text="$(Arch)" />
-		<Message Text="$(RID)" />
-		<Message Text="$(Configuration)" />
-	</Target>
-
-	<!-- T4模板 -->
-	<!-- <ItemGroup>
-		<T4Transform Include="file.tt" />
-		<Compile Update="file.cs">
-			<DesignTime>True</DesignTime>
-			<AutoGen>True</AutoGen>
-			<DependentUpon>file.tt</DependentUpon>
-		</Compile>
-	</ItemGroup> -->
-	<!-- <ItemGroup>
-		<None Include="README.md" Pack="true" PackagePath="\"/>
-		<None Include="LICENSE" Pack="true" PackagePath="\"/>
-	</ItemGroup> -->
-
-	<Target Name="RemoveRoslynAnalyzerAuthoringRules" BeforeTargets="CoreCompile">
-		<ItemGroup>
-			<Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'Microsoft.CodeAnalysis.Analyzers' Or '%(Filename)' == 'Microsoft.CodeAnalysis.CSharp.Analyzers'" />
-		</ItemGroup>
-	</Target>
 
 	<ItemGroup>
 		<ProjectReference Include="../RevokeCNCerts.Core/RevokeCNCerts.Core.csproj" />
@@ -78,6 +24,5 @@
 
 	<ItemGroup>
 		<PackageReference Include="xunit.v3" />
-		<PackageReference Include="xunit.runner.visualstudio" />
 	</ItemGroup>
 </Project>

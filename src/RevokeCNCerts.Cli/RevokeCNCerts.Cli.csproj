@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- 通用配置 -->
 	<PropertyGroup>
-		<!-- 包信息 -->
 		<Version>0.1.1</Version>
-		<!-- 项目类型,DotnetTool,Dependency -->
 		<PackageType>DotnetTool</PackageType>
 		<PackAsTool>true</PackAsTool>
 		<ToolCommandName>revokecncerts</ToolCommandName>
@@ -20,79 +17,44 @@
 		<PublishTrimmed Condition="'$(RuntimeIdentifier)' != 'any'">true</PublishTrimmed>
 		<IsAotCompatible>true</IsAotCompatible>
 
-		<!-- <TargetFrameworks>net10.0;netstandard2.1;</TargetFrameworks> -->
 		<OutputType>Exe</OutputType>
-    <!-- 输出exe,dll文件名 -->
-    <AssemblyName>revokecncerts</AssemblyName>
-		<!-- 输出目录 -->
-	  <!-- <OutputPath>Test\</OutputPath> -->
-
-		<!-- TODO 在构建时执行代码风格检查,对于依赖了源生成器的项目应该关闭否则导致源生成器生成的代码构建不通过 -->
-		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-
-    <!-- T4模板 -->
-    <!-- <TransformOnBuild>True</TransformOnBuild>
-    <TransformOutOfDateOnly>True</TransformOutOfDateOnly> -->
+		<AssemblyName>revokecncerts</AssemblyName>
 	</PropertyGroup>
 
-	<!-- Release配置 -->
 	<PropertyGroup Condition="'$(Configuration)'=='RELEASE' Or '$(Configuration)'=='Release'">
-		<!-- output target -->
 		<PlatformTarget Condition="'$(Arch)'==''">anycpu</PlatformTarget>
 		<PlatformTarget Condition="'$(Arch)'=='x64'">x64</PlatformTarget>
 		<PlatformTarget Condition="'$(Arch)'=='x86'">x86</PlatformTarget>
 		<PlatformTarget Condition="'$(Arch)'=='arm'">ARM</PlatformTarget>
 		<PlatformTarget Condition="'$(Arch)'=='arm64'">ARM64</PlatformTarget>
-		<!-- RID -->
 		<RuntimeIdentifier Condition="'$(RID)' != ''">$(RID)</RuntimeIdentifier>
 
-		<!-- AOT / trim 细节选项 -->
+		<!-- AOT / trim -->
 		<OptimizationPreference>speed</OptimizationPreference>
-		<EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
 		<JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
-
-		<!-- trim -->
 		<TrimMode>full</TrimMode>
 		<InvariantGlobalization>true</InvariantGlobalization>
 		<EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
 		<EnableUnsafeUTF7Encoding>false</EnableUnsafeUTF7Encoding>
 		<StartupHookSupport>false</StartupHookSupport>
 		<EnableUnsafeBinaryFormatterInDesigntimeLicenseContextSerialization>false</EnableUnsafeBinaryFormatterInDesigntimeLicenseContextSerialization>
-		<!-- symbols -->
 		<TrimmerRemoveSymbols>false</TrimmerRemoveSymbols>
 		<DebuggerSupport>true</DebuggerSupport>
-		<!-- 裁剪分析 -->
 		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
 
 		<!-- runtime -->
-		<!-- GC -->
 		<ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
 		<ServerGarbageCollection>false</ServerGarbageCollection>
 		<RetainVMGarbageCollection>false</RetainVMGarbageCollection>
-		<!-- threads -->
 		<ThreadPoolMaxThreads>10</ThreadPoolMaxThreads>
 		<ThreadPoolMinThreads>4</ThreadPoolMinThreads>
 	</PropertyGroup>
 
-	<Target Name="MSBuildLog" AfterTargets="Build">
-		<Message Text="$(Arch)" />
-		<Message Text="$(RID)" />
-		<Message Text="$(Configuration)" />
-	</Target>
-
-	<!-- T4模板 -->
-	<!-- <ItemGroup>
-		<T4Transform Include="file.tt" />
-		<Compile Update="file.cs">
-			<DesignTime>True</DesignTime>
-			<AutoGen>True</AutoGen>
-			<DependentUpon>file.tt</DependentUpon>
-		</Compile>
-	</ItemGroup> -->
 	<ItemGroup>
 		<None Include="../../README.md" Pack="true" PackagePath="\" />
 		<None Include="LICENSE" Pack="true" PackagePath="\" />
 	</ItemGroup>
+
 	<ItemGroup>
 		<InternalsVisibleTo Include="RevokeCNCerts.Tests" />
 	</ItemGroup>
@@ -104,6 +66,5 @@
 		<PackageReference Include="RestFetch.Core" />
 		<PackageReference Include="XenoAtom.CommandLine" />
 		<PackageReference Include="XenoAtom.Terminal.UI" />
-		<PackageReference Include="ZString" />
 	</ItemGroup>
 </Project>

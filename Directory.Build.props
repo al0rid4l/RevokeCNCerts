@@ -92,9 +92,4 @@
 	<ItemGroup>
 		<Compile Remove="GeneratedFiles/**" />
 	</ItemGroup>
-
-	<!-- for sourcelink, .NET8以上sdk自带 -->
-	<!-- <ItemGroup>
-		<PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All"/>
-	</ItemGroup> -->
 </Project>

@@ -2,12 +2,6 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
-      "xunit.runner.visualstudio": {
-        "type": "Direct",
-        "requested": "[4.0.2, )",
-        "resolved": "4.0.2",
-        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
-      },
       "xunit.v3": {
         "type": "Direct",
         "requested": "[4.0.4, )",
@@ -234,8 +228,7 @@
           "RevokeCNCerts.Core": "[0.1.1, )",
           "RevokeCNCerts.Engines": "[0.1.1, )",
           "XenoAtom.CommandLine": "[2.1.0, )",
-          "XenoAtom.Terminal.UI": "[3.12.0, )",
-          "ZString": "[2.6.0, )"
+          "XenoAtom.Terminal.UI": "[3.12.0, )"
         }
       },
       "revokecncerts.adapters": {
