@@ -95,17 +95,9 @@ public sealed class NssEngine(
 			var certSha256BySha1Hex = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 			var distrusted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-			var connStr = new SqliteConnectionStringBuilder {
-				DataSource = cert9Path,
-				Mode = SqliteOpenMode.ReadOnly,
-				Pooling = false
-			}.ToString();
+			using var conn = OpenSqliteConnection(cert9Path, SqliteOpenMode.ReadOnly);
 
-			using var conn = new SqliteConnection(connStr);
-			conn.Open();
-
-			using (var certCmd = conn.CreateCommand()) {
-				certCmd.CommandText = "SELECT a11, a81, a82 FROM nssPublic WHERE a0 = $ckoCert AND a11 IS NOT NULL;";
+			using (var certCmd = CreateCommand(conn, tx: null, "SELECT a11, a81, a82 FROM nssPublic WHERE a0 = $ckoCert AND a11 IS NOT NULL;")) {
 				certCmd.Parameters.AddWithValue("$ckoCert", CkoCertBytes);
 				using var reader = certCmd.ExecuteReader();
 				while (reader.Read()) {
@@ -215,14 +207,10 @@ public sealed class NssEngine(
 		var added = new List<string>(toAdd.Count);
 		var newlyArchived = new List<ArchivedCert>();
 		var writtenSigIds = new List<string>();
-		var certConnStr = new SqliteConnectionStringBuilder { DataSource = cert9Path, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString();
-		var keyConnStr = new SqliteConnectionStringBuilder { DataSource = key4Path, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString();
 
 		try {
-			using (var certConn = new SqliteConnection(certConnStr))
-			using (var keyConn = new SqliteConnection(keyConnStr)) {
-				certConn.Open();
-				keyConn.Open();
+			using (var certConn = OpenSqliteConnection(cert9Path, SqliteOpenMode.ReadWrite))
+			using (var keyConn = OpenSqliteConnection(key4Path, SqliteOpenMode.ReadWrite)) {
 				SetDeleteJournalMode(certConn);
 				SetDeleteJournalMode(keyConn);
 
@@ -232,19 +220,10 @@ public sealed class NssEngine(
 				var hasPkcs11Trust = HasPkcs11TrustColumns(certConn, certTx);
 				var usedIds = LoadUsedObjectIds(certConn, certTx);
 				var nextId = ComputeInitialObjectId(usedIds);
+				var writeCtx = new NssWriteContext(certConn, certTx, keyConn, keyTx, keyMaterial.GlobalSalt, writtenSigIds);
 
 				foreach (var entry in toAdd) {
-					var archived = UpsertDistrustEntry(
-						certConn,
-						certTx,
-						keyConn,
-						keyTx,
-						keyMaterial.GlobalSalt,
-						entry,
-						hasPkcs11Trust,
-						usedIds,
-						ref nextId,
-						writtenSigIds);
+					var archived = UpsertDistrustEntry(writeCtx, entry, hasPkcs11Trust, usedIds, ref nextId);
 					if (archived is not null) {
 						newlyArchived.Add(archived);
 					}
@@ -254,7 +233,7 @@ public sealed class NssEngine(
 
 				foreach (var sha in toRemoveSha256) {
 					archivedBySha.TryGetValue(sha, out var priorArchive);
-					RemoveDistrustEntry(certConn, certTx, keyConn, keyTx, keyMaterial.GlobalSalt, sha, hasPkcs11Trust, priorArchive, writtenSigIds);
+					RemoveDistrustEntry(writeCtx, sha, hasPkcs11Trust, priorArchive);
 				}
 
 				keyTx.Commit();
@@ -323,16 +302,11 @@ public sealed class NssEngine(
 	}
 
 	private static ArchivedCert? UpsertDistrustEntry(
-		SqliteConnection certConn,
-		SqliteTransaction certTx,
-		SqliteConnection keyConn,
-		SqliteTransaction keyTx,
-		byte[] globalSalt,
+		in NssWriteContext ctx,
 		LoadedCertEntry entry,
 		bool hasPkcs11Trust,
 		HashSet<uint> usedIds,
-		ref uint nextId,
-		List<string> writtenSigIds) {
+		ref uint nextId) {
 		var rawDer = entry.Certificate.RawDer;
 		using var x509 = X509CertificateLoader.LoadCertificate(rawDer);
 		var issuerDer = x509.IssuerName.RawData;
@@ -345,15 +319,16 @@ public sealed class NssEngine(
 		var labelBytes = Encoding.UTF8.GetBytes(entry.Metadata.Name);
 
 		ArchivedCert? archived = null;
-		var existingCertId = FindObjectRowId(certConn, certTx, CkoCertBytes, issuerDer, serialAsn1);
+		var existingCertId = FindObjectRowId(ctx.CertConn, ctx.CertTx, CkoCertBytes, issuerDer, serialAsn1);
 		if (existingCertId is null) {
 			var certId = AllocateObjectId(usedIds, ref nextId);
-			using var insCert = certConn.CreateCommand();
-			insCert.Transaction = certTx;
-			insCert.CommandText = """
+			using var insCert = CreateCommand(
+				ctx.CertConn,
+				ctx.CertTx,
+				"""
 				INSERT INTO nssPublic (id, a0, a1, a2, a3, a11, a80, a81, a82, a101, a102, a170)
 				VALUES ($id, $a0, $a1, $a2, $a3, $a11, $a80, $a81, $a82, $a101, $a102, $a170);
-				""";
+				""");
 			insCert.Parameters.AddWithValue("$id", (long)certId);
 			insCert.Parameters.AddWithValue("$a0", CkoCertBytes);
 			insCert.Parameters.AddWithValue("$a1", TrueByte);
@@ -372,96 +347,55 @@ public sealed class NssEngine(
 			archived = new ArchivedCert(AliasPreExistingCert, entry.Metadata.Sha256, string.Empty);
 		}
 
+		var distrustPkcs = new Pkcs11TrustFields(
+			CktPkcsNotTrustedBytes,
+			CktPkcsNotTrustedBytes,
+			CktPkcsNotTrustedBytes,
+			CktPkcsNotTrustedBytes,
+			CkmSha256Bytes);
+		var distrustLegacy = new LegacyTrustFields(
+			CktNotTrustedBytes,
+			CktNotTrustedBytes,
+			CktNotTrustedBytes,
+			CktNotTrustedBytes,
+			FalseByte);
+
 		// Modern NSS 3.98+ (PKCS#11 v3.2) looks up CKO_TRUST (0x0B) first, falling back to legacy CKO_NSS_TRUST (0xCE534353).
 		var existingPkcsTrustRowId = hasPkcs11Trust
-			? FindPkcs11TrustObjectRowId(certConn, certTx, issuerDer, serialAsn1, sha1Hash, sha256Hash)
+			? FindPkcs11TrustObjectRowId(ctx.CertConn, ctx.CertTx, issuerDer, serialAsn1, sha1Hash, sha256Hash)
 			: null;
 		if (existingPkcsTrustRowId is not null) {
 			var pkcsRowId = existingPkcsTrustRowId.Value;
-			var pkcsObjId = unchecked((uint)pkcsRowId);
-			var priorPkcsSnapshot = SnapshotPkcs11TrustRow(certConn, certTx, pkcsRowId);
+			var priorPkcsSnapshot = SnapshotPkcs11TrustRow(ctx.CertConn, ctx.CertTx, pkcsRowId);
 			if (priorPkcsSnapshot is not null) {
 				archived = new ArchivedCert(AliasPreExistingPkcs11Trust, entry.Metadata.Sha256, Convert.ToBase64String(priorPkcsSnapshot));
 			}
 
-			using var updPkcs = certConn.CreateCommand();
-			updPkcs.Transaction = certTx;
-			updPkcs.CommandText = """
-				UPDATE nssPublic
-				SET a62c = $t, a62d = $t, a62e = $t, a62f = $t, a635 = $hash, a8c = $alg
-				WHERE id = $id;
-				""";
-			updPkcs.Parameters.AddWithValue("$t", CktPkcsNotTrustedBytes);
-			updPkcs.Parameters.AddWithValue("$hash", sha256Hash);
-			updPkcs.Parameters.AddWithValue("$alg", CkmSha256Bytes);
-			updPkcs.Parameters.AddWithValue("$id", pkcsRowId);
-			updPkcs.ExecuteNonQuery();
-
-			WritePkcs11TrustSignatures(
-				keyConn,
-				keyTx,
-				globalSalt,
-				pkcsObjId,
-				CktPkcsNotTrustedBytes,
-				CktPkcsNotTrustedBytes,
-				CktPkcsNotTrustedBytes,
-				CktPkcsNotTrustedBytes,
-				sha256Hash,
-				CkmSha256Bytes,
-				writtenSigIds);
-
+			UpdatePkcs11TrustRowAndSign(ctx, pkcsRowId, distrustPkcs, sha256Hash);
 			return archived;
 		}
 
-		var existingTrustRowId = FindTrustObjectRowId(certConn, certTx, issuerDer, serialAsn1, sha1Hash);
+		var existingTrustRowId = FindTrustObjectRowId(ctx.CertConn, ctx.CertTx, issuerDer, serialAsn1, sha1Hash);
 		if (existingTrustRowId is not null) {
 			var trustRowId = existingTrustRowId.Value;
-			var trustObjId = unchecked((uint)trustRowId);
-			var priorTrustSnapshot = SnapshotTrustRow(certConn, certTx, trustRowId);
+			var priorTrustSnapshot = SnapshotTrustRow(ctx.CertConn, ctx.CertTx, trustRowId);
 			if (priorTrustSnapshot is not null) {
 				archived = new ArchivedCert(AliasPreExistingTrust, entry.Metadata.Sha256, Convert.ToBase64String(priorTrustSnapshot));
 			}
 
-			using var updTrust = certConn.CreateCommand();
-			updTrust.Transaction = certTx;
-			updTrust.CommandText = """
-				UPDATE nssPublic
-				SET ace536358 = $t, ace536359 = $t, ace53635a = $t, ace53635b = $t,
-				    ace536360 = $stepUp, ace5363b4 = $sha1, ace5363b5 = $md5
-				WHERE id = $id;
-				""";
-			updTrust.Parameters.AddWithValue("$t", CktNotTrustedBytes);
-			updTrust.Parameters.AddWithValue("$stepUp", FalseByte);
-			updTrust.Parameters.AddWithValue("$sha1", sha1Hash);
-			updTrust.Parameters.AddWithValue("$md5", md5Hash);
-			updTrust.Parameters.AddWithValue("$id", trustRowId);
-			updTrust.ExecuteNonQuery();
-
-			WriteTrustSignatures(
-				keyConn,
-				keyTx,
-				globalSalt,
-				trustObjId,
-				CktNotTrustedBytes,
-				CktNotTrustedBytes,
-				CktNotTrustedBytes,
-				CktNotTrustedBytes,
-				FalseByte,
-				sha1Hash,
-				md5Hash,
-				writtenSigIds);
-
+			UpdateLegacyTrustRowAndSign(ctx, trustRowId, distrustLegacy, sha1Hash, md5Hash);
 			return archived;
 		}
 
 		if (hasPkcs11Trust) {
 			var newPkcsObjId = AllocateObjectId(usedIds, ref nextId);
-			using var insPkcs = certConn.CreateCommand();
-			insPkcs.Transaction = certTx;
-			insPkcs.CommandText = """
+			using var insPkcs = CreateCommand(
+				ctx.CertConn,
+				ctx.CertTx,
+				"""
 				INSERT INTO nssPublic (id, a0, a1, a2, a3, a81, a82, a170, a62c, a62d, a62e, a62f, a635, a8c)
 				VALUES ($id, $a0, $a1, $a2, $a3, $a81, $a82, $a170, $t, $t, $t, $t, $hash, $alg);
-				""";
+				""");
 			insPkcs.Parameters.AddWithValue("$id", (long)newPkcsObjId);
 			insPkcs.Parameters.AddWithValue("$a0", CkoPkcsTrustBytes);
 			insPkcs.Parameters.AddWithValue("$a1", TrueByte);
@@ -475,29 +409,18 @@ public sealed class NssEngine(
 			insPkcs.Parameters.AddWithValue("$alg", CkmSha256Bytes);
 			insPkcs.ExecuteNonQuery();
 
-			WritePkcs11TrustSignatures(
-				keyConn,
-				keyTx,
-				globalSalt,
-				newPkcsObjId,
-				CktPkcsNotTrustedBytes,
-				CktPkcsNotTrustedBytes,
-				CktPkcsNotTrustedBytes,
-				CktPkcsNotTrustedBytes,
-				sha256Hash,
-				CkmSha256Bytes,
-				writtenSigIds);
-
+			WritePkcs11TrustSignatures(ctx, newPkcsObjId, distrustPkcs, sha256Hash);
 			return archived;
 		}
 
 		var newTrustObjId = AllocateObjectId(usedIds, ref nextId);
-		using (var insTrust = certConn.CreateCommand()) {
-			insTrust.Transaction = certTx;
-			insTrust.CommandText = """
-				INSERT INTO nssPublic (id, a0, a1, a2, a3, a81, a82, a170, ace536358, ace536359, ace53635a, ace53635b, ace536360, ace5363b4, ace5363b5)
-				VALUES ($id, $a0, $a1, $a2, $a3, $a81, $a82, $a170, $t, $t, $t, $t, $stepUp, $sha1, $md5);
-				""";
+		using (var insTrust = CreateCommand(
+			ctx.CertConn,
+			ctx.CertTx,
+			"""
+			INSERT INTO nssPublic (id, a0, a1, a2, a3, a81, a82, a170, ace536358, ace536359, ace53635a, ace53635b, ace536360, ace5363b4, ace5363b5)
+			VALUES ($id, $a0, $a1, $a2, $a3, $a81, $a82, $a170, $t, $t, $t, $t, $stepUp, $sha1, $md5);
+			""")) {
 			insTrust.Parameters.AddWithValue("$id", (long)newTrustObjId);
 			insTrust.Parameters.AddWithValue("$a0", CkoTrustBytes);
 			insTrust.Parameters.AddWithValue("$a1", TrueByte);
@@ -513,39 +436,19 @@ public sealed class NssEngine(
 			insTrust.ExecuteNonQuery();
 		}
 
-		WriteTrustSignatures(
-			keyConn,
-			keyTx,
-			globalSalt,
-			newTrustObjId,
-			CktNotTrustedBytes,
-			CktNotTrustedBytes,
-			CktNotTrustedBytes,
-			CktNotTrustedBytes,
-			FalseByte,
-			sha1Hash,
-			md5Hash,
-			writtenSigIds);
-
+		WriteTrustSignatures(ctx, newTrustObjId, distrustLegacy, sha1Hash, md5Hash);
 		return archived;
 	}
 
 	private static void RemoveDistrustEntry(
-		SqliteConnection certConn,
-		SqliteTransaction certTx,
-		SqliteConnection keyConn,
-		SqliteTransaction keyTx,
-		byte[] globalSalt,
+		in NssWriteContext ctx,
 		string targetSha256,
 		bool hasPkcs11Trust,
-		ArchivedCert? priorArchive,
-		List<string> writtenSigIds) {
+		ArchivedCert? priorArchive) {
 		var certIdsToDelete = new List<long>();
 		var matchedCerts = new List<(byte[] Issuer, byte[] Serial, byte[] Sha1, byte[] Sha256, byte[] Md5)>();
 
-		using (var cmd = certConn.CreateCommand()) {
-			cmd.Transaction = certTx;
-			cmd.CommandText = "SELECT id, a11, a81, a82 FROM nssPublic WHERE a0 = $ckoCert AND a11 IS NOT NULL;";
+		using (var cmd = CreateCommand(ctx.CertConn, ctx.CertTx, "SELECT id, a11, a81, a82 FROM nssPublic WHERE a0 = $ckoCert AND a11 IS NOT NULL;")) {
 			cmd.Parameters.AddWithValue("$ckoCert", CkoCertBytes);
 			using var reader = cmd.ExecuteReader();
 			while (reader.Read()) {
@@ -574,124 +477,36 @@ public sealed class NssEngine(
 			&& (string.Equals(priorArchive.Alias, AliasPreExistingCert, StringComparison.Ordinal)
 				|| string.Equals(priorArchive.Alias, AliasPreExistingTrust, StringComparison.Ordinal)
 				|| string.Equals(priorArchive.Alias, AliasPreExistingPkcs11Trust, StringComparison.Ordinal));
-		(byte[] ServerAuth, byte[] Email, byte[] CodeSigning, byte[] ClientAuth, byte[] StepUp) origTrust = ([], [], [], [], []);
+		LegacyTrustFields origTrust = default;
 		var restorePriorTrust = priorArchive is not null
 			&& string.Equals(priorArchive.Alias, AliasPreExistingTrust, StringComparison.Ordinal)
 			&& TryDecodeTrustSnapshot(priorArchive.Base64Der, out origTrust);
-		(byte[] ServerAuth, byte[] ClientAuth, byte[] CodeSigning, byte[] Email, byte[] HashAlg) origPkcsTrust = ([], [], [], [], []);
+		Pkcs11TrustFields origPkcsTrust = default;
 		var restorePriorPkcsTrust = priorArchive is not null
 			&& string.Equals(priorArchive.Alias, AliasPreExistingPkcs11Trust, StringComparison.Ordinal)
 			&& TryDecodePkcs11TrustSnapshot(priorArchive.Base64Der, out origPkcsTrust);
 
 		foreach (var (issuer, serial, sha1, sha256, md5) in matchedCerts) {
 			if (hasPkcs11Trust) {
-				var pkcsRowIds = new List<long>();
-				using (var findPkcs = certConn.CreateCommand()) {
-					findPkcs.Transaction = certTx;
-					findPkcs.CommandText = "SELECT id FROM nssPublic WHERE a0 = $ckoPkcs AND ((a81 = $issuer AND a82 = $serial) OR a635 = $sha1 OR a635 = $sha256);";
-					findPkcs.Parameters.AddWithValue("$ckoPkcs", CkoPkcsTrustBytes);
-					findPkcs.Parameters.AddWithValue("$issuer", issuer);
-					findPkcs.Parameters.AddWithValue("$serial", serial);
-					findPkcs.Parameters.AddWithValue("$sha1", sha1);
-					findPkcs.Parameters.AddWithValue("$sha256", sha256);
-					using var reader = findPkcs.ExecuteReader();
-					while (reader.Read()) {
-						pkcsRowIds.Add(reader.GetInt64(0));
-					}
-				}
-
-				foreach (var pkcsRowId in pkcsRowIds) {
-					var pkcsObjId = unchecked((uint)pkcsRowId);
+				foreach (var pkcsRowId in QueryMatchingPkcs11TrustRowIds(ctx.CertConn, ctx.CertTx, issuer, serial, sha1, sha256)) {
 					if (restorePriorPkcsTrust) {
 						var restoredAlg = origPkcsTrust.HashAlg.AsSpan().SequenceEqual(CkmSha1Bytes) ? CkmSha1Bytes : CkmSha256Bytes;
 						var restoredHash = restoredAlg == CkmSha1Bytes ? sha1 : sha256;
-						using var updPkcs = certConn.CreateCommand();
-						updPkcs.Transaction = certTx;
-						updPkcs.CommandText = """
-							UPDATE nssPublic
-							SET a62c = $s, a62d = $c, a62e = $cs, a62f = $e, a635 = $hash, a8c = $alg
-							WHERE id = $id;
-							""";
-						updPkcs.Parameters.AddWithValue("$s", origPkcsTrust.ServerAuth);
-						updPkcs.Parameters.AddWithValue("$c", origPkcsTrust.ClientAuth);
-						updPkcs.Parameters.AddWithValue("$cs", origPkcsTrust.CodeSigning);
-						updPkcs.Parameters.AddWithValue("$e", origPkcsTrust.Email);
-						updPkcs.Parameters.AddWithValue("$hash", restoredHash);
-						updPkcs.Parameters.AddWithValue("$alg", restoredAlg);
-						updPkcs.Parameters.AddWithValue("$id", pkcsRowId);
-						updPkcs.ExecuteNonQuery();
-
-						WritePkcs11TrustSignatures(
-							keyConn,
-							keyTx,
-							globalSalt,
-							pkcsObjId,
-							origPkcsTrust.ServerAuth,
-							origPkcsTrust.ClientAuth,
-							origPkcsTrust.CodeSigning,
-							origPkcsTrust.Email,
-							restoredHash,
-							restoredAlg,
-							writtenSigIds);
+						UpdatePkcs11TrustRowAndSign(ctx, pkcsRowId, origPkcsTrust with { HashAlg = restoredAlg }, restoredHash);
 						continue;
 					}
 
-					DeleteTrustObjectAndSignatures(certConn, certTx, keyConn, keyTx, pkcsRowId, pkcsObjId);
+					DeleteTrustObjectAndSignatures(ctx, pkcsRowId);
 				}
 			}
 
-			var trustRowIds = new List<long>();
-			using (var findTrust = certConn.CreateCommand()) {
-				findTrust.Transaction = certTx;
-				findTrust.CommandText = "SELECT id FROM nssPublic WHERE a0 = $ckoTrust AND ((a81 = $issuer AND a82 = $serial) OR ace5363b4 = $sha1);";
-				findTrust.Parameters.AddWithValue("$ckoTrust", CkoTrustBytes);
-				findTrust.Parameters.AddWithValue("$issuer", issuer);
-				findTrust.Parameters.AddWithValue("$serial", serial);
-				findTrust.Parameters.AddWithValue("$sha1", sha1);
-				using var reader = findTrust.ExecuteReader();
-				while (reader.Read()) {
-					trustRowIds.Add(reader.GetInt64(0));
-				}
-			}
-
-			foreach (var trustRowId in trustRowIds) {
-				var trustObjId = unchecked((uint)trustRowId);
+			foreach (var trustRowId in QueryMatchingLegacyTrustRowIds(ctx.CertConn, ctx.CertTx, issuer, serial, sha1)) {
 				if (restorePriorTrust) {
-					using var updTrust = certConn.CreateCommand();
-					updTrust.Transaction = certTx;
-					updTrust.CommandText = """
-						UPDATE nssPublic
-						SET ace536358 = $s8, ace536359 = $s9, ace53635a = $sa, ace53635b = $sb,
-						    ace536360 = $stepUp, ace5363b4 = $sha1, ace5363b5 = $md5
-						WHERE id = $id;
-						""";
-					updTrust.Parameters.AddWithValue("$s8", origTrust.ServerAuth);
-					updTrust.Parameters.AddWithValue("$s9", origTrust.Email);
-					updTrust.Parameters.AddWithValue("$sa", origTrust.CodeSigning);
-					updTrust.Parameters.AddWithValue("$sb", origTrust.ClientAuth);
-					updTrust.Parameters.AddWithValue("$stepUp", origTrust.StepUp);
-					updTrust.Parameters.AddWithValue("$sha1", sha1);
-					updTrust.Parameters.AddWithValue("$md5", md5);
-					updTrust.Parameters.AddWithValue("$id", trustRowId);
-					updTrust.ExecuteNonQuery();
-
-					WriteTrustSignatures(
-						keyConn,
-						keyTx,
-						globalSalt,
-						trustObjId,
-						origTrust.ServerAuth,
-						origTrust.Email,
-						origTrust.CodeSigning,
-						origTrust.ClientAuth,
-						origTrust.StepUp,
-						sha1,
-						md5,
-						writtenSigIds);
+					UpdateLegacyTrustRowAndSign(ctx, trustRowId, origTrust, sha1, md5);
 					continue;
 				}
 
-				DeleteTrustObjectAndSignatures(certConn, certTx, keyConn, keyTx, trustRowId, trustObjId);
+				DeleteTrustObjectAndSignatures(ctx, trustRowId);
 			}
 		}
 
@@ -700,104 +515,129 @@ public sealed class NssEngine(
 		}
 
 		foreach (var certId in certIdsToDelete) {
-			using var delCert = certConn.CreateCommand();
-			delCert.Transaction = certTx;
-			delCert.CommandText = "DELETE FROM nssPublic WHERE id = $id;";
-			delCert.Parameters.AddWithValue("$id", certId);
-			delCert.ExecuteNonQuery();
+			DeleteNssPublicRow(ctx.CertConn, ctx.CertTx, certId);
 		}
 	}
 
-	private static void DeleteTrustObjectAndSignatures(
-		SqliteConnection certConn,
-		SqliteTransaction certTx,
-		SqliteConnection keyConn,
-		SqliteTransaction keyTx,
-		long trustRowId,
-		uint trustObjId) {
-		using (var delTrust = certConn.CreateCommand()) {
-			delTrust.Transaction = certTx;
-			delTrust.CommandText = "DELETE FROM nssPublic WHERE id = $id;";
-			delTrust.Parameters.AddWithValue("$id", trustRowId);
-			delTrust.ExecuteNonQuery();
-		}
+	private static void UpdatePkcs11TrustRowAndSign(
+		in NssWriteContext ctx,
+		long pkcsRowId,
+		in Pkcs11TrustFields trust,
+		byte[] certHash) {
+		using var updPkcs = CreateCommand(
+			ctx.CertConn,
+			ctx.CertTx,
+			"""
+			UPDATE nssPublic
+			SET a62c = $s, a62d = $c, a62e = $cs, a62f = $e, a635 = $hash, a8c = $alg
+			WHERE id = $id;
+			""");
+		updPkcs.Parameters.AddWithValue("$s", trust.ServerAuth);
+		updPkcs.Parameters.AddWithValue("$c", trust.ClientAuth);
+		updPkcs.Parameters.AddWithValue("$cs", trust.CodeSigning);
+		updPkcs.Parameters.AddWithValue("$e", trust.Email);
+		updPkcs.Parameters.AddWithValue("$hash", certHash);
+		updPkcs.Parameters.AddWithValue("$alg", trust.HashAlg);
+		updPkcs.Parameters.AddWithValue("$id", pkcsRowId);
+		updPkcs.ExecuteNonQuery();
 
-		using (var delSigs = keyConn.CreateCommand()) {
-			delSigs.Transaction = keyTx;
-			delSigs.CommandText = "DELETE FROM metaData WHERE id LIKE $prefix;";
-			delSigs.Parameters.AddWithValue("$prefix", $"sig_cert_{trustObjId:x8}_%");
-			delSigs.ExecuteNonQuery();
-		}
+		WritePkcs11TrustSignatures(ctx, unchecked((uint)pkcsRowId), trust, certHash);
+	}
+
+	private static void UpdateLegacyTrustRowAndSign(
+		in NssWriteContext ctx,
+		long trustRowId,
+		in LegacyTrustFields trust,
+		byte[] sha1Hash,
+		byte[] md5Hash) {
+		using var updTrust = CreateCommand(
+			ctx.CertConn,
+			ctx.CertTx,
+			"""
+			UPDATE nssPublic
+			SET ace536358 = $s8, ace536359 = $s9, ace53635a = $sa, ace53635b = $sb,
+			    ace536360 = $stepUp, ace5363b4 = $sha1, ace5363b5 = $md5
+			WHERE id = $id;
+			""");
+		updTrust.Parameters.AddWithValue("$s8", trust.ServerAuth);
+		updTrust.Parameters.AddWithValue("$s9", trust.Email);
+		updTrust.Parameters.AddWithValue("$sa", trust.CodeSigning);
+		updTrust.Parameters.AddWithValue("$sb", trust.ClientAuth);
+		updTrust.Parameters.AddWithValue("$stepUp", trust.StepUp);
+		updTrust.Parameters.AddWithValue("$sha1", sha1Hash);
+		updTrust.Parameters.AddWithValue("$md5", md5Hash);
+		updTrust.Parameters.AddWithValue("$id", trustRowId);
+		updTrust.ExecuteNonQuery();
+
+		WriteTrustSignatures(ctx, unchecked((uint)trustRowId), trust, sha1Hash, md5Hash);
+	}
+
+	private static void DeleteTrustObjectAndSignatures(in NssWriteContext ctx, long trustRowId) {
+		DeleteNssPublicRow(ctx.CertConn, ctx.CertTx, trustRowId);
+
+		using var delSigs = CreateCommand(ctx.KeyConn, ctx.KeyTx, "DELETE FROM metaData WHERE id LIKE $prefix;");
+		delSigs.Parameters.AddWithValue("$prefix", $"sig_cert_{unchecked((uint)trustRowId):x8}_%");
+		delSigs.ExecuteNonQuery();
+	}
+
+	private static void DeleteNssPublicRow(SqliteConnection certConn, SqliteTransaction certTx, long rowId) {
+		using var del = CreateCommand(certConn, certTx, "DELETE FROM nssPublic WHERE id = $id;");
+		del.Parameters.AddWithValue("$id", rowId);
+		del.ExecuteNonQuery();
 	}
 
 	private static void WritePkcs11TrustSignatures(
-		SqliteConnection keyConn,
-		SqliteTransaction keyTx,
-		byte[] globalSalt,
+		in NssWriteContext ctx,
 		uint trustId,
-		byte[] serverAuth,
-		byte[] clientAuth,
-		byte[] codeSigning,
-		byte[] email,
-		byte[] sha1Hash,
-		byte[] nameHashAlg,
-		List<string> writtenSigIds) {
-		(uint AttrType, byte[] AttrVal)[] signedAttrs = [
-			(CkaPkcsTrustServerAuth, serverAuth),
-			(CkaPkcsTrustClientAuth, clientAuth),
-			(CkaPkcsTrustCodeSigning, codeSigning),
-			(CkaPkcsTrustEmailProtection, email),
-			(CkaHashOfCertificate, sha1Hash),
-			(CkaNameHashAlgorithm, nameHashAlg)
-		];
-
-		WriteAttributeSignatures(keyConn, keyTx, globalSalt, trustId, signedAttrs, writtenSigIds);
-	}
+		in Pkcs11TrustFields trust,
+		byte[] certHash) =>
+		WriteAttributeSignatures(
+			ctx,
+			trustId,
+			[
+				(CkaPkcsTrustServerAuth, trust.ServerAuth),
+				(CkaPkcsTrustClientAuth, trust.ClientAuth),
+				(CkaPkcsTrustCodeSigning, trust.CodeSigning),
+				(CkaPkcsTrustEmailProtection, trust.Email),
+				(CkaHashOfCertificate, certHash),
+				(CkaNameHashAlgorithm, trust.HashAlg)
+			]);
 
 	private static void WriteTrustSignatures(
-		SqliteConnection keyConn,
-		SqliteTransaction keyTx,
-		byte[] globalSalt,
+		in NssWriteContext ctx,
 		uint trustId,
-		byte[] serverAuth,
-		byte[] email,
-		byte[] codeSigning,
-		byte[] clientAuth,
-		byte[] stepUp,
+		in LegacyTrustFields trust,
 		byte[] sha1Hash,
-		byte[] md5Hash,
-		List<string> writtenSigIds) {
-		(uint AttrType, byte[] AttrVal)[] signedAttrs = [
-			(CkaTrustServerAuth, serverAuth),
-			(CkaTrustEmailProtection, email),
-			(CkaTrustCodeSigning, codeSigning),
-			(CkaTrustClientAuth, clientAuth),
-			(CkaTrustStepUpApproved, stepUp),
-			(CkaCertSha1Hash, sha1Hash),
-			(CkaCertMd5Hash, md5Hash)
-		];
-
-		WriteAttributeSignatures(keyConn, keyTx, globalSalt, trustId, signedAttrs, writtenSigIds);
-	}
+		byte[] md5Hash) =>
+		WriteAttributeSignatures(
+			ctx,
+			trustId,
+			[
+				(CkaTrustServerAuth, trust.ServerAuth),
+				(CkaTrustEmailProtection, trust.Email),
+				(CkaTrustCodeSigning, trust.CodeSigning),
+				(CkaTrustClientAuth, trust.ClientAuth),
+				(CkaTrustStepUpApproved, trust.StepUp),
+				(CkaCertSha1Hash, sha1Hash),
+				(CkaCertMd5Hash, md5Hash)
+			]);
 
 	private static void WriteAttributeSignatures(
-		SqliteConnection keyConn,
-		SqliteTransaction keyTx,
-		byte[] globalSalt,
+		in NssWriteContext ctx,
 		uint trustId,
-		ReadOnlySpan<(uint AttrType, byte[] AttrVal)> signedAttrs,
-		List<string> writtenSigIds) {
+		ReadOnlySpan<(uint AttrType, byte[] AttrVal)> signedAttrs) {
 		foreach (var (attrType, attrVal) in signedAttrs) {
 			var sigId = FormatSigId(trustId, attrType);
-			var sigDer = NssKey4Reader.BuildPbmac1Signature(globalSalt, trustId, attrType, attrVal);
-			using var upsertSig = keyConn.CreateCommand();
-			upsertSig.Transaction = keyTx;
-			upsertSig.CommandText = "INSERT OR REPLACE INTO metaData (id, item1, item2) VALUES ($id, $item1, $item2);";
+			var sigDer = NssKey4Reader.BuildPbmac1Signature(ctx.GlobalSalt, trustId, attrType, attrVal);
+			using var upsertSig = CreateCommand(
+				ctx.KeyConn,
+				ctx.KeyTx,
+				"INSERT OR REPLACE INTO metaData (id, item1, item2) VALUES ($id, $item1, $item2);");
 			upsertSig.Parameters.AddWithValue("$id", sigId);
 			upsertSig.Parameters.AddWithValue("$item1", sigDer);
 			upsertSig.Parameters.AddWithValue("$item2", Array.Empty<byte>());
 			upsertSig.ExecuteNonQuery();
-			writtenSigIds.Add(sigId);
+			ctx.WrittenSigIds.Add(sigId);
 		}
 	}
 
@@ -856,9 +696,7 @@ public sealed class NssEngine(
 	}
 
 	private static bool HasPkcs11TrustColumns(SqliteConnection conn, SqliteTransaction? tx) {
-		using var cmd = conn.CreateCommand();
-		cmd.Transaction = tx;
-		cmd.CommandText = "PRAGMA table_info(nssPublic);";
+		using var cmd = CreateCommand(conn, tx, "PRAGMA table_info(nssPublic);");
 		using var reader = cmd.ExecuteReader();
 		while (reader.Read()) {
 			if (!reader.IsDBNull(1) && string.Equals(reader.GetString(1), "a62c", StringComparison.OrdinalIgnoreCase)) {
@@ -877,9 +715,7 @@ public sealed class NssEngine(
 		try {
 			using var tx = keyConn.BeginTransaction();
 			foreach (var sigId in writtenSigIds) {
-				using var cmd = keyConn.CreateCommand();
-				cmd.Transaction = tx;
-				cmd.CommandText = "DELETE FROM metaData WHERE id = $id;";
+				using var cmd = CreateCommand(keyConn, tx, "DELETE FROM metaData WHERE id = $id;");
 				cmd.Parameters.AddWithValue("$id", sigId);
 				cmd.ExecuteNonQuery();
 			}
@@ -892,9 +728,7 @@ public sealed class NssEngine(
 	}
 
 	private static byte[]? SnapshotTrustRow(SqliteConnection certConn, SqliteTransaction certTx, long trustRowId) {
-		using var cmd = certConn.CreateCommand();
-		cmd.Transaction = certTx;
-		cmd.CommandText = "SELECT ace536358, ace536359, ace53635a, ace53635b, ace536360 FROM nssPublic WHERE id = $id LIMIT 1;";
+		using var cmd = CreateCommand(certConn, certTx, "SELECT ace536358, ace536359, ace53635a, ace53635b, ace536360 FROM nssPublic WHERE id = $id LIMIT 1;");
 		cmd.Parameters.AddWithValue("$id", trustRowId);
 		using var reader = cmd.ExecuteReader();
 		if (!reader.Read()) {
@@ -917,9 +751,7 @@ public sealed class NssEngine(
 	}
 
 	private static byte[]? SnapshotPkcs11TrustRow(SqliteConnection certConn, SqliteTransaction certTx, long trustRowId) {
-		using var cmd = certConn.CreateCommand();
-		cmd.Transaction = certTx;
-		cmd.CommandText = "SELECT a62c, a62d, a62e, a62f, a8c FROM nssPublic WHERE id = $id LIMIT 1;";
+		using var cmd = CreateCommand(certConn, certTx, "SELECT a62c, a62d, a62e, a62f, a8c FROM nssPublic WHERE id = $id LIMIT 1;");
 		cmd.Parameters.AddWithValue("$id", trustRowId);
 		using var reader = cmd.ExecuteReader();
 		if (!reader.Read()) {
@@ -941,10 +773,8 @@ public sealed class NssEngine(
 		return buf;
 	}
 
-	private static bool TryDecodePkcs11TrustSnapshot(
-		string base64,
-		out (byte[] ServerAuth, byte[] ClientAuth, byte[] CodeSigning, byte[] Email, byte[] HashAlg) trust) {
-		trust = ([], [], [], [], []);
+	private static bool TryDecodePkcs11TrustSnapshot(string base64, out Pkcs11TrustFields trust) {
+		trust = default;
 		if (string.IsNullOrWhiteSpace(base64)) {
 			return false;
 		}
@@ -955,7 +785,7 @@ public sealed class NssEngine(
 				return false;
 			}
 
-			trust = (raw[0..4], raw[4..8], raw[8..12], raw[12..16], raw[16..20]);
+			trust = new Pkcs11TrustFields(raw[0..4], raw[4..8], raw[8..12], raw[12..16], raw[16..20]);
 			return true;
 		}
 		catch (FormatException) {
@@ -963,10 +793,8 @@ public sealed class NssEngine(
 		}
 	}
 
-	private static bool TryDecodeTrustSnapshot(
-		string base64,
-		out (byte[] ServerAuth, byte[] Email, byte[] CodeSigning, byte[] ClientAuth, byte[] StepUp) trust) {
-		trust = ([], [], [], [], []);
+	private static bool TryDecodeTrustSnapshot(string base64, out LegacyTrustFields trust) {
+		trust = default;
 		if (string.IsNullOrWhiteSpace(base64)) {
 			return false;
 		}
@@ -977,7 +805,7 @@ public sealed class NssEngine(
 				return false;
 			}
 
-			trust = (raw[0..4], raw[4..8], raw[8..12], raw[12..16], [raw[16]]);
+			trust = new LegacyTrustFields(raw[0..4], raw[4..8], raw[8..12], raw[12..16], [raw[16]]);
 			return true;
 		}
 		catch (FormatException) {
@@ -987,16 +815,8 @@ public sealed class NssEngine(
 
 	private static Dictionary<string, byte[]> LoadKey4Signatures(string key4Path) {
 		var sigs = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-		var connStr = new SqliteConnectionStringBuilder {
-			DataSource = key4Path,
-			Mode = SqliteOpenMode.ReadOnly,
-			Pooling = false
-		}.ToString();
-
-		using var conn = new SqliteConnection(connStr);
-		conn.Open();
-		using var cmd = conn.CreateCommand();
-		cmd.CommandText = "SELECT id, item1 FROM metaData WHERE id LIKE 'sig_cert_%' AND item1 IS NOT NULL;";
+		using var conn = OpenSqliteConnection(key4Path, SqliteOpenMode.ReadOnly);
+		using var cmd = CreateCommand(conn, tx: null, "SELECT id, item1 FROM metaData WHERE id LIKE 'sig_cert_%' AND item1 IS NOT NULL;");
 		using var reader = cmd.ExecuteReader();
 		while (reader.Read()) {
 			var blob = ReadBlobOrNull(reader, 1);
@@ -1014,14 +834,11 @@ public sealed class NssEngine(
 		byte[] ckoClass,
 		byte[] issuerDer,
 		byte[] serialAsn1) {
-		using var cmd = conn.CreateCommand();
-		cmd.Transaction = tx;
-		cmd.CommandText = "SELECT id FROM nssPublic WHERE a0 = $a0 AND a81 = $a81 AND a82 = $a82 LIMIT 1;";
+		using var cmd = CreateCommand(conn, tx, "SELECT id FROM nssPublic WHERE a0 = $a0 AND a81 = $a81 AND a82 = $a82 LIMIT 1;");
 		cmd.Parameters.AddWithValue("$a0", ckoClass);
 		cmd.Parameters.AddWithValue("$a81", issuerDer);
 		cmd.Parameters.AddWithValue("$a82", serialAsn1);
-		var result = cmd.ExecuteScalar();
-		return result is null or DBNull ? null : Convert.ToInt64(result, CultureInfo.InvariantCulture);
+		return ExecuteScalarInt64(cmd);
 	}
 
 	private static long? FindPkcs11TrustObjectRowId(
@@ -1031,16 +848,8 @@ public sealed class NssEngine(
 		byte[] serialAsn1,
 		byte[] sha1Hash,
 		byte[] sha256Hash) {
-		using var cmd = conn.CreateCommand();
-		cmd.Transaction = tx;
-		cmd.CommandText = "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR a635 = $sha1 OR a635 = $sha256) LIMIT 1;";
-		cmd.Parameters.AddWithValue("$a0", CkoPkcsTrustBytes);
-		cmd.Parameters.AddWithValue("$a81", issuerDer);
-		cmd.Parameters.AddWithValue("$a82", serialAsn1);
-		cmd.Parameters.AddWithValue("$sha1", sha1Hash);
-		cmd.Parameters.AddWithValue("$sha256", sha256Hash);
-		var result = cmd.ExecuteScalar();
-		return result is null or DBNull ? null : Convert.ToInt64(result, CultureInfo.InvariantCulture);
+		using var cmd = CreatePkcs11TrustMatchCommand(conn, tx, issuerDer, serialAsn1, sha1Hash, sha256Hash, limitOne: true);
+		return ExecuteScalarInt64(cmd);
 	}
 
 	private static long? FindTrustObjectRowId(
@@ -1049,22 +858,109 @@ public sealed class NssEngine(
 		byte[] issuerDer,
 		byte[] serialAsn1,
 		byte[] sha1Hash) {
-		using var cmd = conn.CreateCommand();
-		cmd.Transaction = tx;
-		cmd.CommandText = "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR ace5363b4 = $sha1) LIMIT 1;";
+		using var cmd = CreateLegacyTrustMatchCommand(conn, tx, issuerDer, serialAsn1, sha1Hash, limitOne: true);
+		return ExecuteScalarInt64(cmd);
+	}
+
+	private static List<long> QueryMatchingPkcs11TrustRowIds(
+		SqliteConnection conn,
+		SqliteTransaction tx,
+		byte[] issuerDer,
+		byte[] serialAsn1,
+		byte[] sha1Hash,
+		byte[] sha256Hash) {
+		using var cmd = CreatePkcs11TrustMatchCommand(conn, tx, issuerDer, serialAsn1, sha1Hash, sha256Hash, limitOne: false);
+		return ReadRowIds(cmd);
+	}
+
+	private static List<long> QueryMatchingLegacyTrustRowIds(
+		SqliteConnection conn,
+		SqliteTransaction tx,
+		byte[] issuerDer,
+		byte[] serialAsn1,
+		byte[] sha1Hash) {
+		using var cmd = CreateLegacyTrustMatchCommand(conn, tx, issuerDer, serialAsn1, sha1Hash, limitOne: false);
+		return ReadRowIds(cmd);
+	}
+
+	private static SqliteCommand CreatePkcs11TrustMatchCommand(
+		SqliteConnection conn,
+		SqliteTransaction tx,
+		byte[] issuerDer,
+		byte[] serialAsn1,
+		byte[] sha1Hash,
+		byte[] sha256Hash,
+		bool limitOne) {
+		var cmd = CreateCommand(
+			conn,
+			tx,
+			limitOne
+				? "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR a635 = $sha1 OR a635 = $sha256) LIMIT 1;"
+				: "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR a635 = $sha1 OR a635 = $sha256);");
+		cmd.Parameters.AddWithValue("$a0", CkoPkcsTrustBytes);
+		cmd.Parameters.AddWithValue("$a81", issuerDer);
+		cmd.Parameters.AddWithValue("$a82", serialAsn1);
+		cmd.Parameters.AddWithValue("$sha1", sha1Hash);
+		cmd.Parameters.AddWithValue("$sha256", sha256Hash);
+		return cmd;
+	}
+
+	private static SqliteCommand CreateLegacyTrustMatchCommand(
+		SqliteConnection conn,
+		SqliteTransaction tx,
+		byte[] issuerDer,
+		byte[] serialAsn1,
+		byte[] sha1Hash,
+		bool limitOne) {
+		var cmd = CreateCommand(
+			conn,
+			tx,
+			limitOne
+				? "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR ace5363b4 = $sha1) LIMIT 1;"
+				: "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR ace5363b4 = $sha1);");
 		cmd.Parameters.AddWithValue("$a0", CkoTrustBytes);
 		cmd.Parameters.AddWithValue("$a81", issuerDer);
 		cmd.Parameters.AddWithValue("$a82", serialAsn1);
 		cmd.Parameters.AddWithValue("$sha1", sha1Hash);
+		return cmd;
+	}
+
+	private static long? ExecuteScalarInt64(SqliteCommand cmd) {
 		var result = cmd.ExecuteScalar();
 		return result is null or DBNull ? null : Convert.ToInt64(result, CultureInfo.InvariantCulture);
 	}
 
+	private static List<long> ReadRowIds(SqliteCommand cmd) {
+		var ids = new List<long>();
+		using var reader = cmd.ExecuteReader();
+		while (reader.Read()) {
+			ids.Add(reader.GetInt64(0));
+		}
+
+		return ids;
+	}
+
+	private static SqliteConnection OpenSqliteConnection(string dbPath, SqliteOpenMode mode) {
+		var connStr = new SqliteConnectionStringBuilder {
+			DataSource = dbPath,
+			Mode = mode,
+			Pooling = false
+		}.ToString();
+		var conn = new SqliteConnection(connStr);
+		conn.Open();
+		return conn;
+	}
+
+	private static SqliteCommand CreateCommand(SqliteConnection conn, SqliteTransaction? tx, string sql) {
+		var cmd = conn.CreateCommand();
+		cmd.Transaction = tx;
+		cmd.CommandText = sql;
+		return cmd;
+	}
+
 	private static HashSet<uint> LoadUsedObjectIds(SqliteConnection conn, SqliteTransaction tx) {
 		var used = new HashSet<uint>();
-		using var cmd = conn.CreateCommand();
-		cmd.Transaction = tx;
-		cmd.CommandText = "SELECT id FROM nssPublic;";
+		using var cmd = CreateCommand(conn, tx, "SELECT id FROM nssPublic;");
 		using var reader = cmd.ExecuteReader();
 		while (reader.Read()) {
 			if (!reader.IsDBNull(0)) {
@@ -1161,4 +1057,26 @@ public sealed class NssEngine(
 
 	private static string MakeIssuerSerialKey(byte[] issuer, byte[] serial) =>
 		Convert.ToHexStringLower(issuer) + ":" + Convert.ToHexStringLower(serial);
+
+	private readonly record struct NssWriteContext(
+		SqliteConnection CertConn,
+		SqliteTransaction CertTx,
+		SqliteConnection KeyConn,
+		SqliteTransaction KeyTx,
+		byte[] GlobalSalt,
+		List<string> WrittenSigIds);
+
+	private readonly record struct Pkcs11TrustFields(
+		byte[] ServerAuth,
+		byte[] ClientAuth,
+		byte[] CodeSigning,
+		byte[] Email,
+		byte[] HashAlg);
+
+	private readonly record struct LegacyTrustFields(
+		byte[] ServerAuth,
+		byte[] Email,
+		byte[] CodeSigning,
+		byte[] ClientAuth,
+		byte[] StepUp);
 }
