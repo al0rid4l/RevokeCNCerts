@@ -144,7 +144,7 @@ jobs:
           VERSION_SUFFIX: ${{ inputs.version_suffix }}
         run: |
           set -euo pipefail
-          BASE_ARGS=(pack -c Release -p:RestoreLockedMode=false -o ./artifacts/nupkgs)
+          BASE_ARGS=(pack -c Release -o ./artifacts/nupkgs)
           if [ -n "$VERSION_SUFFIX" ]; then
             BASE_ARGS+=(--version-suffix "$VERSION_SUFFIX")
           fi

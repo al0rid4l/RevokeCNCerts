@@ -87,15 +87,15 @@ jobs:
 
       - name: Build Core
         if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Core == 'true'
-        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Core/RevokeCNCerts.Core.csproj
+        run: dotnet build -c Release --no-restore src/RevokeCNCerts.Core/RevokeCNCerts.Core.csproj
 
       - name: Build Engines
         if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Engines == 'true'
-        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj
+        run: dotnet build -c Release --no-restore src/RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj
 
       - name: Build Adapters
         if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Adapters == 'true'
-        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj
+        run: dotnet build -c Release --no-restore src/RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj
 
       - name: Build Cli
         if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.Cli == 'true'

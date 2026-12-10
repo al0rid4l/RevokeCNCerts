@@ -97,7 +97,7 @@ jobs:
           fi
 
       - name: NuGet login (OIDC → temp API key)
-        if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+        if: (github.event_name != 'workflow_dispatch' || inputs.dry_run != true) && (steps.changes.outputs.Core == 'true' || steps.changes.outputs.Engines == 'true' || steps.changes.outputs.Adapters == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v'))
         uses: NuGet/login@v1
         id: login
         with:
@@ -105,7 +105,7 @@ jobs:
 
       - name: Build Core
         if: steps.changes.outputs.Core == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
-        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Core/RevokeCNCerts.Core.csproj
+        run: dotnet build -c Release --no-restore src/RevokeCNCerts.Core/RevokeCNCerts.Core.csproj
 
       - name: Pack Core
         if: steps.changes.outputs.Core == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
@@ -125,7 +125,7 @@ jobs:
 
       - name: Build Engines
         if: steps.changes.outputs.Engines == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
-        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj
+        run: dotnet build -c Release --no-restore src/RevokeCNCerts.Engines/RevokeCNCerts.Engines.csproj
 
       - name: Pack Engines
         if: steps.changes.outputs.Engines == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
@@ -145,7 +145,7 @@ jobs:
 
       - name: Build Adapters
         if: steps.changes.outputs.Adapters == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
-        run: bash ./build.sh -z 1 -c src/RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj
+        run: dotnet build -c Release --no-restore src/RevokeCNCerts.Adapters/RevokeCNCerts.Adapters.csproj
 
       - name: Pack Adapters
         if: steps.changes.outputs.Adapters == 'true' || inputs.force_all == true || startsWith(github.ref, 'refs/tags/v')
@@ -209,7 +209,7 @@ jobs:
           VERSION_SUFFIX: ${{ inputs.version_suffix }}
         run: |
           set -euo pipefail
-          BASE_ARGS=(pack -c Release -p:RestoreLockedMode=false -o ./artifacts/nupkgs)
+          BASE_ARGS=(pack -c Release -o ./artifacts/nupkgs)
           if [ -n "$VERSION_SUFFIX" ]; then
             BASE_ARGS+=(--version-suffix "$VERSION_SUFFIX")
           fi
@@ -239,7 +239,7 @@ jobs:
           STAGE="./standalone-stage/revokecncerts-$TARGET_RID"
           mkdir -p "$STAGE" ./artifacts/standalone
 
-          dotnet publish -c Release -r "$TARGET_RID" -p:RestoreLockedMode=false \
+          dotnet publish -c Release -r "$TARGET_RID" \
             -o "$STAGE" src/RevokeCNCerts.Cli/RevokeCNCerts.Cli.csproj
 
           # Strip debug symbols and XML docs while preserving native executable and SQLite native library.
