@@ -323,6 +323,73 @@ public sealed class NssEngineTests : IDisposable {
 		}
 	}
 
+	[Fact]
+	public void Pkcs11V32CkoTrustApplyAndRestoreRoundTrip() {
+		var profileDir = CreateSyntheticProfile("pkcs11-v32", primaryPassword: "");
+		using (var alter = new SqliteConnection($"Data Source={Path.Combine(profileDir, "cert9.db")};Pooling=False")) {
+			alter.Open();
+			using var cmd = alter.CreateCommand();
+			cmd.CommandText = """
+				ALTER TABLE nssPublic ADD COLUMN a8c;
+				ALTER TABLE nssPublic ADD COLUMN a62c;
+				ALTER TABLE nssPublic ADD COLUMN a62d;
+				ALTER TABLE nssPublic ADD COLUMN a62e;
+				ALTER TABLE nssPublic ADD COLUMN a62f;
+				ALTER TABLE nssPublic ADD COLUMN a635;
+				""";
+			cmd.ExecuteNonQuery();
+		}
+
+		var cert = EphemeralCertFactory.CreateRootCa("CN=PKCS11 v32 Root CA, C=CN");
+		var loaded = new LoadedCertEntry(
+			EphemeralCertFactory.CreateEntry("p11-ca", "PKCS11 v32 Root CA", "CFCA", cert, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High),
+			X509CertificateHelper.FromX509Certificate2(cert.Certificate));
+
+		var trustAnchorBytes = new byte[] { 0x00, 0x00, 0x00, 0x02 };
+		var unknownBytes = new byte[] { 0x00, 0x00, 0x00, 0x00 };
+		var ckmSha1Bytes = new byte[] { 0x00, 0x00, 0x02, 0x20 };
+		var serialAsn1 = NssEngine.ExtractRawAsn1Serial(cert.RawDer, cert.Certificate.SerialNumberBytes.Span);
+		using (var conn = new SqliteConnection($"Data Source={Path.Combine(profileDir, "cert9.db")};Pooling=False")) {
+			conn.Open();
+			using var cmd = conn.CreateCommand();
+			cmd.CommandText = """
+				INSERT INTO nssPublic (id, a0, a11, a81, a82) VALUES (101, $ckoCert, $der, $issuer, $serial);
+				INSERT INTO nssPublic (id, a0, a81, a82, a62c, a62d, a62e, a62f, a8c)
+				VALUES (-202, $ckoPkcsTrust, $issuer, $serial, $anchor, $unknown, $unknown, $unknown, $alg);
+				""";
+			cmd.Parameters.AddWithValue("$ckoCert", new byte[] { 0, 0, 0, 1 });
+			cmd.Parameters.AddWithValue("$ckoPkcsTrust", new byte[] { 0, 0, 0, 0x0B });
+			cmd.Parameters.AddWithValue("$der", cert.RawDer);
+			cmd.Parameters.AddWithValue("$issuer", cert.Certificate.IssuerName.RawData);
+			cmd.Parameters.AddWithValue("$serial", serialAsn1);
+			cmd.Parameters.AddWithValue("$anchor", trustAnchorBytes);
+			cmd.Parameters.AddWithValue("$unknown", unknownBytes);
+			cmd.Parameters.AddWithValue("$alg", ckmSha1Bytes);
+			cmd.ExecuteNonQuery();
+		}
+
+		var engine = new NssEngine(new FakeLockChecker(false), NoOpFileOwnershipRestorer.Instance);
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+		var baselineDir = Path.Combine(_tempRoot, "base-p11");
+
+		var outcome = engine.ApplyDistrust(profileDir, [loaded], [], backup, baselineDir, "browser-firefox", isUserScope: true);
+		Assert.Single(outcome.AddedSha256);
+		Assert.Single(outcome.ArchivedCerts);
+		Assert.Contains(cert.Sha256, NssEngine.ReadDistrustedCerts(profileDir).DistrustedSha256);
+
+		var owned = new AdapterLedgerEntry("browser-firefox", profileDir, outcome.AddedSha256, outcome.ArchivedCerts, TargetScope.User);
+		engine.Restore(profileDir, owned, backup, baselineDir, rawBaseline: false, force: false, isUserScope: true);
+
+		Assert.DoesNotContain(cert.Sha256, NssEngine.ReadDistrustedCerts(profileDir).DistrustedSha256);
+		using (var conn = new SqliteConnection($"Data Source={Path.Combine(profileDir, "cert9.db")};Mode=ReadOnly;Pooling=False")) {
+			conn.Open();
+			using var trustCmd = conn.CreateCommand();
+			trustCmd.CommandText = "SELECT a62c FROM nssPublic WHERE id = -202;";
+			var restored = (byte[]?)trustCmd.ExecuteScalar();
+			Assert.Equal(trustAnchorBytes, restored);
+		}
+	}
+
 	private string CreateSyntheticProfile(string name, string primaryPassword) {
 		var dir = Path.Combine(_tempRoot, name);
 		Directory.CreateDirectory(dir);
