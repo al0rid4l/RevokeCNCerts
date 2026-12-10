@@ -155,6 +155,35 @@ public sealed class CommandRunnerTests : IDisposable {
 		Assert.Equal(ExitCodes.Error, env.Runner.RunDbCheck(_catalogDir));
 	}
 
+	[Fact]
+	public void DbListAcceptsSnakeCaseAndPascalCaseFilters() {
+		var env = CreateTestEnv(isElevated: false);
+		var exitSnake = env.Runner.RunDbList(new DbListCommandOptions {
+			CatalogPath = _catalogDir,
+			Region = "hk_mo",
+			Category = "root_ca"
+		});
+
+		Assert.Equal(ExitCodes.Ok, exitSnake);
+		var snakeOutput = env.StdOut.ToString();
+		Assert.Contains("hk-root", snakeOutput, StringComparison.Ordinal);
+		Assert.DoesNotContain("cn-root", snakeOutput, StringComparison.Ordinal);
+
+		env.StdOut.GetStringBuilder().Clear();
+		var exitPascal = env.Runner.RunDbList(new DbListCommandOptions {
+			CatalogPath = _catalogDir,
+			Region = "HkMo",
+			Category = "RootCa"
+		});
+
+		Assert.Equal(ExitCodes.Ok, exitPascal);
+		Assert.Contains("hk-root", env.StdOut.ToString(), StringComparison.Ordinal);
+		Assert.True(CommandRunner.MatchesEnumFilter("GlobalMalicious", "global_malicious"));
+		Assert.True(CommandRunner.MatchesEnumFilter("CrossSignedCa", "cross_signed_ca"));
+		Assert.True(CommandRunner.MatchesEnumFilter("CrossSignedCa", "cross-signed-ca"));
+		Assert.False(CommandRunner.MatchesEnumFilter("Cn", "hk_mo"));
+	}
+
 	private TestEnv CreateTestEnv(bool isElevated) {
 		var sysDir = Path.Combine(_tempRoot, "sys");
 		var usrDir = Path.Combine(_tempRoot, "usr");

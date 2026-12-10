@@ -461,12 +461,12 @@ internal sealed class CommandRunner(
 			foreach (var item in catalog.Entries) {
 				var m = item.Metadata;
 				if (!string.IsNullOrWhiteSpace(options.Region)
-					&& !string.Equals(m.Region.ToString(), options.Region, StringComparison.OrdinalIgnoreCase)) {
+					&& !MatchesEnumFilter(m.Region.ToString(), options.Region)) {
 					continue;
 				}
 
 				if (!string.IsNullOrWhiteSpace(options.Category)
-					&& !string.Equals(m.Category.ToString(), options.Category, StringComparison.OrdinalIgnoreCase)) {
+					&& !MatchesEnumFilter(m.Category.ToString(), options.Category)) {
 					continue;
 				}
 
@@ -480,6 +480,31 @@ internal sealed class CommandRunner(
 		}
 		catch (JsonException ex) {
 			return Fail($"Configuration JSON error: {ex.Message}");
+		}
+	}
+
+	internal static bool MatchesEnumFilter(ReadOnlySpan<char> enumName, ReadOnlySpan<char> filter) {
+		var i = 0;
+		var j = 0;
+		while (true) {
+			while (i < enumName.Length && enumName[i] is '_' or '-') {
+				i++;
+			}
+
+			while (j < filter.Length && filter[j] is '_' or '-' or ' ') {
+				j++;
+			}
+
+			if (i == enumName.Length || j == filter.Length) {
+				return i == enumName.Length && j == filter.Length;
+			}
+
+			if (char.ToUpperInvariant(enumName[i]) != char.ToUpperInvariant(filter[j])) {
+				return false;
+			}
+
+			i++;
+			j++;
 		}
 	}
 

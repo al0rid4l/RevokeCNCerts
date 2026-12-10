@@ -225,14 +225,20 @@ internal static class CommandLineFactory {
 		var listCmd = new Command("list", "List certificates in verified catalog") {
 			new HelpOption(),
 			{ "catalog=", "Explicit catalog directory path", v => listCatalog = v },
-			{ "region=", "Filter by region (Cn|HkMo|GlobalMalicious)", v => region = v },
-			{ "category=", "Filter by category", v => category = v }
+			{ "region=", "Filter by region (cn|hk_mo|global_malicious)", v => region = v },
+			{ "category=", "Filter by category (root_ca|cross_signed_ca|intermediate_ca|local_ca|org_tls|code_signing)", v => category = v }
 		};
-		listCmd.Add((_, _) => ValueTask.FromResult(runner.RunDbList(new DbListCommandOptions {
-			CatalogPath = listCatalog,
-			Region = region,
-			Category = category
-		})));
+		listCmd.Add((_, _) => {
+			var opts = new DbListCommandOptions {
+				CatalogPath = listCatalog,
+				Region = region,
+				Category = category
+			};
+			listCatalog = null;
+			region = null;
+			category = null;
+			return ValueTask.FromResult(runner.RunDbList(opts));
+		});
 
 		string? checkCatalog = null;
 		var checkCmd = new Command("check", "Verify local catalog integrity") {

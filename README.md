@@ -189,8 +189,8 @@ revokecncerts restore [--raw-baseline] [--force] [--scope all|system|user]
 revokecncerts db update [--allow-downgrade] [--scope all|system|user] [--proxy <url>]
 
 # 检索并列出本地已验签目录中的证书条目
-revokecncerts db list [--catalog <path>] [--region Cn|HkMo|GlobalMalicious] \
-  [--category RootCa|CrossSignedCa|IntermediateCa|LocalCa|OrgTls|CodeSigning]
+revokecncerts db list [--catalog <path>] [--region cn|hk_mo|global_malicious] \
+  [--category root_ca|cross_signed_ca|intermediate_ca|local_ca|org_tls|code_signing]
 
 # 校验本地目录完整性（checksums.sha256、真实 PEM DER SHA-256、路径安全与零台湾证书）
 revokecncerts db check [--catalog <path>]
@@ -201,8 +201,8 @@ revokecncerts db check [--catalog <path>]
 | `db update --allow-downgrade` | 开关 | 关闭 | 允许安装 `serial` 低于本地当前版本的目录（默认严格拒绝降级） |
 | `db update --scope <val>` | `all`、`system`、`user` | 依权限自动推断 | 决定落盘到系统数据目录还是用户数据目录 |
 | `db update --proxy <url>` | 代理 URL | 读取环境变量或 `config.json` | 临时覆盖下载代理 |
-| `db list --region <val>` | `Cn`、`HkMo`、`GlobalMalicious`（大小写不敏感） | 全部 | 按地区分组过滤输出 |
-| `db list --category <val>` | `RootCa`、`CrossSignedCa`、`IntermediateCa`、`LocalCa`、`OrgTls`、`CodeSigning`（大小写不敏感） | 全部 | 按证书类别过滤输出 |
+| `db list --region <val>` | `cn`、`hk_mo`、`global_malicious`（同时兼容 `Cn`/`HkMo`/`GlobalMalicious`，大小写不敏感） | 全部 | 按地区分组过滤输出 |
+| `db list --category <val>` | `root_ca`、`cross_signed_ca`、`intermediate_ca`、`local_ca`、`org_tls`、`code_signing`（同时兼容 PascalCase，大小写不敏感） | 全部 | 按证书类别过滤输出 |
 | `db list/check --catalog <path>` | 本地目录路径 | 自动解析 | 显式指定要检查/列出的证书目录 |
 
 #### 7. `allowlist` — 本地白名单例外管理
