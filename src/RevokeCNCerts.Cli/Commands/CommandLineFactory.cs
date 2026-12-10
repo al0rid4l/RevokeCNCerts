@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using RevokeCNCerts.Core.Models;
 
 using XenoAtom.CommandLine;
@@ -9,7 +11,7 @@ internal static class CommandLineFactory {
 		var interactive = false;
 		var app = new CommandApp("revokecncerts", "Cross-platform certificate distrust tool (RevokeChinaCerts successor)") {
 			new HelpOption(),
-			new VersionOption("0.1.0"),
+			new VersionOption(ResolveVersion()),
 			new CompletionCommands(),
 			{ "interactive", "Launch interactive setup wizard", v => interactive = v is not null }
 		};
@@ -389,4 +391,15 @@ internal static class CommandLineFactory {
 			"ALL" => CodeSigningMode.All,
 			_ => throw new CommandOptionException($"Invalid code-signing mode '{value}'. Expected none|intrusive|all.", "code-signing")
 		};
+
+	private static string ResolveVersion() {
+		var assembly = typeof(CommandLineFactory).Assembly;
+		var info = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+		if (!string.IsNullOrWhiteSpace(info)) {
+			var plusIdx = info.IndexOf('+', StringComparison.Ordinal);
+			return plusIdx > 0 ? info[..plusIdx] : info;
+		}
+
+		return assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+	}
 }
