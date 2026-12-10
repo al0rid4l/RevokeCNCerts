@@ -38,6 +38,16 @@
   - 通过 `NssKey4Reader` 验证空密码解密失败即明确判定为主密码锁定，拒绝写入并如实报告 `Unsupported(PrimaryPasswordLocked)`（绝不伪报 `Protected`）；
   - 通过 `NssProfileLockChecker` 检测 `parent.lock` / `.parentlock` / `lock` 锁文件与活跃句柄，检测到运行中实例时拒绝写入并提示用户关闭浏览器后重试。
 
+### 1.4 现代 NSS 3.98+（Firefox 130+ / Ubuntu 24.04）PKCS#11 v3.2 `CKO_TRUST` 优先级与有符号行 ID 陷阱
+- **现象**：在 CI 中接入真实 Ubuntu 24.04 `libnss3-tools`（`certutil`）与真实 Firefox 161.0 端到端测试后，连续暴露三个仅靠自研解析器测不出来的底层差异：
+  1. `certutil` 写入 `nssPublic.id` 时使用 `sqlite3_bind_int` 随机 32 位有符号整数（约 50% 概率在 SQLite 中为负数），若转换为无符号 `uint` 再转 `long` 去执行 `WHERE id = $id`，会命中 0 行；
+  2. NSS 3.98+（PKCS#11 v3.2）优先读取标准 `CKO_TRUST`（`a0 = 0x0000000B`，列 `a62c`/`a62d`/`a62e`/`a62f`/`a635`/`a8c`，拒绝值 `0x00000003`），仅在查无此对象时回退到旧版 `CKO_NSS_TRUST`（`0xCE534353`）。若目标证书此前已有 `CKO_TRUST` 信任记录，只写 `CKO_NSS_TRUST` 会被完全遮蔽；
+  3. 新版 `CKO_TRUST` 的 `a8c`（`CKA_NAME_HASH_ALGORITHM`）默认采用 `CKM_SHA256`（`0x00000250`）搭配 32 字节 SHA-256 `a635`；还原快照时若恢复了 `a8c = CKM_SHA256` 却写入 20 字节 SHA-1，NSS 会因摘要不匹配而将信任退化为 `,,`。
+- **解法**：
+  - 在 `NssEngine.cs` 中保留 SQLite 原始有符号 `long` 行 ID 执行 `WHERE id = $id`（仅在构造 `sig_cert_<hex>` 与 PBMAC1 MAC 时取 32 位无符号位模式 `unchecked((uint)rowId)`）；
+  - 启动时通过 `PRAGMA table_info(nssPublic)` 探测 `a62c` 列，双模完整支持现代 `CKO_TRUST` 与传统 `CKO_NSS_TRUST` 的读写、6/7 字段 PBMAC1 签名与快照还原，并严格对齐 `CKM_SHA256` ↔ 32 字节 SHA-256 与 `CKM_SHA_1` ↔ 20 字节 SHA-1；
+  - 将真实 `certutil` 集成测试与真实无头 Firefox 161.0 环回 HTTPS 拒绝测试固化进 `.github/workflows/cli.yml`（`linux-x64`），每次推送自动复现验证。
+
 ---
 
 ## 2. 操作系统与语言运行时信任库反直觉行为
@@ -216,3 +226,8 @@
 - **解法**：
   - 将 `RevokeCNCerts.Cli.csproj` 的 `<PackageReadmeFile>` 直接指向仓库根 `README.md`（保证与 CLI 使用文档同源，不再重复维护）；
   - 为 `Core`、`Engines`、`Adapters` 三个类库子项目分别编写准确的职责说明与包内 `README.md`。
+
+### 5.9 GitHub Actions 无 `actions/checkout` 的 Job 中调用 `gh release` 失败
+- **现象**：首次打 `v0.1.0` Tag 触发 `release.yml` 时，`publish-github-release` Job 仅下载构建产物未检出代码仓库，导致 `gh release view` / `create` / `upload` 直接报 `failed to run git: fatal: not a git repository`。
+- **解法**：
+  - 在 `Upload Standalone Archives to GitHub Release` 步骤的 `env:` 中显式注入 `GH_REPO: ${{ github.repository }}`，无需多余 `actions/checkout` 即可稳定操作目标仓库的 GitHub Release。
