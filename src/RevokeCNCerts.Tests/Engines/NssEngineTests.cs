@@ -262,7 +262,26 @@ public sealed class NssEngineTests : IDisposable {
 		engine.Restore(profileDir, owned, backup, baselineDir, rawBaseline: false, force: false, isUserScope: true);
 
 		var verifyRestored = proc.Run("/usr/bin/certutil", ["-V", "-u", "V", "-d", dbSpec, "-n", "TestLeaf"]);
-		Assert.True(verifyRestored.ExitCode == 0, $"Expected leaf trust to be restored after logical restore: {verifyRestored.StdOut} {verifyRestored.StdErr}");
+		if (verifyRestored.ExitCode != 0) {
+			var listRestored = proc.Run("/usr/bin/certutil", ["-L", "-d", dbSpec]);
+			var rowsDump = new List<string>();
+			using var dbgConn = new SqliteConnection($"Data Source={Path.Combine(profileDir, "cert9.db")};Mode=ReadOnly;Pooling=False");
+			dbgConn.Open();
+			using var dbgCmd = dbgConn.CreateCommand();
+			dbgCmd.CommandText = "SELECT id, hex(a0), hex(a62c), hex(a62d), hex(ace536358), hex(a635), hex(ace5363b4) FROM nssPublic;";
+			using var dbgReader = dbgCmd.ExecuteReader();
+			while (dbgReader.Read()) {
+				rowsDump.Add(
+					$"id={dbgReader.GetValue(0)} a0={dbgReader.GetValue(1)} a62c={dbgReader.GetValue(2)} a62d={dbgReader.GetValue(3)} ace536358={dbgReader.GetValue(4)} a635={dbgReader.GetValue(5)} ace5363b4={dbgReader.GetValue(6)}");
+			}
+
+			var archDump = string.Join("; ", outcome.ArchivedCerts.Select(a => $"{a.Alias}:{a.Sha256[..8]}:{a.Base64Der}"));
+			Assert.Fail(
+				$"Expected leaf trust to be restored after logical restore: {verifyRestored.StdOut} {verifyRestored.StdErr}\n"
+				+ $"certutil -L after restore:\n{listRestored.StdOut}\n"
+				+ $"archived: {archDump}\n"
+				+ $"nssPublic:\n{string.Join('\n', rowsDump)}");
+		}
 	}
 
 	[Fact]
