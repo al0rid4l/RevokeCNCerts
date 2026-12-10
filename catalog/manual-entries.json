@@ -1,0 +1,4792 @@
+[
+  {
+    "id": "cn-code-signing-21cn-corporation-limited-c2dcc2e0",
+    "name": "21CN Corporation Limited",
+    "org": "21CN Corporation Limited",
+    "pem_file": "manual-certs/c2dcc2e0a93f6543ad157056eb9fff49539df93a02164fd3082a7d8a47606039.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-2345-com-059ae7ea",
+    "name": "2345.com",
+    "org": "2345.com",
+    "pem_file": "manual-certs/059ae7ea4f043cae81304b615212596b5017b2dec4a6a67c0b6d8e95ea2362d0.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-2345-com-5c745a75",
+    "name": "2345.com",
+    "org": "2345.com",
+    "pem_file": "manual-certs/5c745a759ee9190312a572ac94a7a2f4b55658eef27896817f5dbd662189e291.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-2345-com-5e5bec03",
+    "name": "2345.com",
+    "org": "2345.com",
+    "pem_file": "manual-certs/5e5bec03dae6e745ceb4f81b299491d899081aa8212f3571dae057b19e7a5ae6.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-2345-com-c5fed517",
+    "name": "2345.com",
+    "org": "2345.com",
+    "pem_file": "manual-certs/c5fed5170ea807ab347030804dbb145f8d3554d793c823c73addb14fd277042b.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-3721-com-c0b37e08",
+    "name": "3721.com",
+    "org": "3721.com",
+    "pem_file": "manual-certs/c0b37e08825102beaeecd4ac61b41a65644f0dd673e2af916d3518c1eb1dce70.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-alibaba-china-network-technology-co-ltd-5c1ce66d",
+    "name": "Alibaba (China) Network Technology Co.,Ltd.",
+    "org": "Alibaba (China) Network Technology Co.,Ltd.",
+    "pem_file": "manual-certs/5c1ce66d26b0d291f9dc3f3cebd6cc4d5644078fae8123ee3d51d7cc3c90b96d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-alibaba-china-network-technology-co-ltd-9bac9ca7",
+    "name": "Alibaba (China) Network Technology Co.,Ltd.",
+    "org": "Alibaba (China) Network Technology Co.,Ltd.",
+    "pem_file": "manual-certs/9bac9ca761f5f9479e2389b6b73e526c975e244cd6b9e15e445db16f5d8ddcfd.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-alibaba-china-network-technology-co-ltd-cf011228",
+    "name": "Alibaba (China) Network Technology Co.,Ltd.",
+    "org": "Alibaba (China) Network Technology Co.,Ltd.",
+    "pem_file": "manual-certs/cf0112283df828c71fde880f71a273327b7f3d1b7a4e799d85593a667c9123ec.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-alibaba-china-network-technology-co-ltd-f53a2cf5",
+    "name": "Alibaba (China) Network Technology Co.,Ltd.",
+    "org": "Alibaba (China) Network Technology Co.,Ltd.",
+    "pem_file": "manual-certs/f53a2cf5645f55bd38f1747844cb3e3f8668f89c2edceddde249c6f2684efdb1.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-alibaba-hangzhou-cultural-innovation-co-ltd-b754e342",
+    "name": "Alibaba (Hangzhou) Cultural Innovation Co.Ltd.",
+    "org": "Alibaba (Hangzhou) Cultural Innovation Co.Ltd.",
+    "pem_file": "manual-certs/b754e34280ba9bad114c00ca883aec5e563f7d6cc7e2147afddc5d378793935e.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-alibaba-hangzhou-cultural-innovation-co-ltd-f8b46f6b",
+    "name": "Alibaba (Hangzhou) Cultural Innovation Co.,Ltd.",
+    "org": "Alibaba (Hangzhou) Cultural Innovation Co.,Ltd.",
+    "pem_file": "manual-certs/f8b46f6ba6661c60996558dc417c995c762ddcc10a3cb52ea23873ea46efc1e1.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-alipay-com-co-ltd-73546f60",
+    "name": "Alipay.com Co.,Ltd",
+    "org": "Alipay.com Co.,Ltd",
+    "pem_file": "manual-certs/73546f60d213f434ac7ceb70a7c31b854d3abbca098fcfe8695d68008739db79.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-baidu-china-co-ltd-218cfd3d",
+    "name": "Baidu (China) Co., Ltd.",
+    "org": "Baidu (China) Co., Ltd.",
+    "pem_file": "manual-certs/218cfd3d5155eb71d4094e4a1a8861283f0c2efc66e926cdd6c0cb58d076612e.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-baidu-china-co-ltd-7cf20841",
+    "name": "Baidu (China) Co., Ltd.",
+    "org": "Baidu (China) Co., Ltd.",
+    "pem_file": "manual-certs/7cf20841187c4a7e8ad65bd832963e1cb55d209424f685cf72e012c1e9678f2d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-baidu-netcom-science-and-technology-co-l-12b43f24",
+    "name": "Beijing Baidu Netcom Science and Technology Co.,Ltd",
+    "org": "Beijing Baidu Netcom Science and Technology Co.,Ltd",
+    "pem_file": "manual-certs/12b43f2495d7ffdc36287ae4672037d870f3e7a1379754f715fba218c5bb0ad3.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-baidu-netcom-science-and-technology-co-l-75a83e85",
+    "name": "Beijing baidu Netcom science and technology co.ltd",
+    "org": "Beijing baidu Netcom science and technology co.ltd",
+    "pem_file": "manual-certs/75a83e8550999785707cc3138067d34ec8a5ebe46ec7c865b311eb3d5e2f86dc.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-baidu-netcom-science-technology-co-ltd-5b93e5fa",
+    "name": "BeiJing Baidu Netcom Science Technology Co., Ltd",
+    "org": "BeiJing Baidu Netcom Science Technology Co., Ltd",
+    "pem_file": "manual-certs/5b93e5fa592d7493da17e54313fd3dc62296e5ce431205de487489dfe5ac1111.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-baidu-netcom-science-technology-co-ltd-7e62dbdb",
+    "name": "BeiJing Baidu Netcom Science Technology Co., Ltd",
+    "org": "BeiJing Baidu Netcom Science Technology Co., Ltd",
+    "pem_file": "manual-certs/7e62dbdbf73a2cbdd0ea007bf4b0534cb8a73b10f51291cc976866c6bdade760.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-baofeng-technology-co-ltd-491ed441",
+    "name": "Beijing Baofeng Technology Co., Ltd.",
+    "org": "Beijing Baofeng Technology Co., Ltd.",
+    "pem_file": "manual-certs/491ed44170bba070329dcb708eed1f6928f4c5e409fded4ae1841537d57d6799.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-baofeng-technology-co-ltd-61e5ead2",
+    "name": "Beijing Baofeng Technology Co., Ltd.",
+    "org": "Beijing Baofeng Technology Co., Ltd.",
+    "pem_file": "manual-certs/61e5ead27326112945e345cfc2ecab26d4cab8adebbf1ac4c73319b676a1b61f.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-baofeng-technology-co-ltd-d527150e",
+    "name": "Beijing Baofeng Technology Co., Ltd.",
+    "org": "Beijing Baofeng Technology Co., Ltd.",
+    "pem_file": "manual-certs/d527150e1b226e76070967fb39c0cd945b54197bc3f598f784f87e5bdf0b4bc6.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-eastern-micropoint-info-tech-co-ltd-016db4fe",
+    "name": "BeiJing Eastern Micropoint Info-Tech CO., LTD",
+    "org": "BeiJing Eastern Micropoint Info-Tech CO., LTD",
+    "pem_file": "manual-certs/016db4feaeaa1d69f2283aacf45fa8bccfb677f96d08dcb99361aeacb5468f17.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-eastern-micropoint-info-tech-co-ltd-de3e1689",
+    "name": "BeiJing Eastern Micropoint Info-Tech CO., LTD",
+    "org": "BeiJing Eastern Micropoint Info-Tech CO., LTD",
+    "pem_file": "manual-certs/de3e16895df1cedd3438d6ed6136e2f120dc3479bfbe41e90c1999e83f21785c.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-funshion-online-technologies-ltd-c331576a",
+    "name": "Beijing Funshion Online Technologies Ltd.",
+    "org": "Beijing Funshion Online Technologies Ltd.",
+    "pem_file": "manual-certs/c331576a5e5a49c2876a1e15d51cf8783f3d4f9c874eead6f83f240c40f174d1.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-funshion-online-technologies-ltd-d9ea8f63",
+    "name": "Beijing Funshion Online Technologies Ltd.",
+    "org": "Beijing Funshion Online Technologies Ltd.",
+    "pem_file": "manual-certs/d9ea8f63fe94d2ff4c5c4f19944560fe95deb30478bf19f08c5d0d5dd8242f78.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-hai-yu-dong-xiang-technology-co-ltd-459ca255",
+    "name": "Beijing Hai Yu Dong Xiang Technology Co., Ltd.",
+    "org": "Beijing Hai Yu Dong Xiang Technology Co., Ltd.",
+    "pem_file": "manual-certs/459ca255899b82da281bef5f6101f59e20d59d46264d545ee8883e62281b7c00.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-jiangmin-new-sci-tec-co-ltd-12ccbdab",
+    "name": "Beijing Jiangmin New Sci.&Tec. Co. Ltd.",
+    "org": "Beijing Jiangmin New Sci.&Tec. Co. Ltd.",
+    "pem_file": "manual-certs/12ccbdab7f47bf3fb73aed115e5d8f440cc0b9d65ff38dd09f0cae0810a35138.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-jiangmin-new-sci-tec-co-ltd-43c6747b",
+    "name": "Beijing Jiangmin New Sci.&Tec. Co. Ltd.",
+    "org": "Beijing Jiangmin New Sci.&Tec. Co. Ltd.",
+    "pem_file": "manual-certs/43c6747b1e4659c18c9a6107065ad4d9fa4990ead60ef8ba2f874e81d7814811.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-jiangmin-new-sci-tec-co-ltd-890cc66d",
+    "name": "Beijing Jiangmin New Sci.&Tec. Co. Ltd.",
+    "org": "Beijing Jiangmin New Sci.&Tec. Co. Ltd.",
+    "pem_file": "manual-certs/890cc66ddc7a0bfc0f2cd64efbc1a06134c227d0cc0b5964e18f5de8e1e82fbf.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kingsoft-security-software-co-ltd-4ae449e9",
+    "name": "Beijing Kingsoft Security software Co.,Ltd",
+    "org": "Beijing Kingsoft Security software Co.,Ltd",
+    "pem_file": "manual-certs/4ae449e9a82f7b28894a88e4ea8a670b7349c86aeb8a6db7b7d435ab4c365b0f.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kingsoft-security-software-co-ltd-4d46f3f3",
+    "name": "Beijing Kingsoft Security software Co.,Ltd",
+    "org": "Beijing Kingsoft Security software Co.,Ltd",
+    "pem_file": "manual-certs/4d46f3f38e8cda803f83ab15601327813c5af7f0c8958e58148595af8ecc023d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kingsoft-security-software-co-ltd-611f5a40",
+    "name": "Beijing Kingsoft Security software Co.,Ltd",
+    "org": "Beijing Kingsoft Security software Co.,Ltd",
+    "pem_file": "manual-certs/611f5a4074b037379386b80231f0f90f0ed373445dbe89c96a80f3866ac031a8.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kingsoft-security-software-co-ltd-a1e5ca1f",
+    "name": "Beijing Kingsoft Security software Co.,Ltd",
+    "org": "Beijing Kingsoft Security software Co.,Ltd",
+    "pem_file": "manual-certs/a1e5ca1f48c7a1b96254e5faf639b5b5331669111c936cc34ddbd128cb2ab44a.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kingsoft-security-software-co-ltd-a4e4ba3e",
+    "name": "Beijing Kingsoft Security software Co.,Ltd",
+    "org": "Beijing Kingsoft Security software Co.,Ltd",
+    "pem_file": "manual-certs/a4e4ba3e8c4360efb2fa8d8dd7b3ed4f4f9a42eb5d3de1155f960928a14c0b17.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kingsoft-security-software-co-ltd-bfe297f4",
+    "name": "Beijing Kingsoft Security software Co.,Ltd",
+    "org": "Beijing Kingsoft Security software Co.,Ltd",
+    "pem_file": "manual-certs/bfe297f4ca7502df6c71b1aa77800708b5a4ca88bf7e03e3360be09a2717af5b.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kuwo-technology-co-ltd-1fc789d3",
+    "name": "BEIJING KUWO TECHNOLOGY CO.,LTD.",
+    "org": "BEIJING KUWO TECHNOLOGY CO.,LTD.",
+    "pem_file": "manual-certs/1fc789d3becba459e7c1628c47bd79e075a1d063e8269222a2b3e6c67c391dc2.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kuwo-technology-co-ltd-b41fda8a",
+    "name": "BEIJING KUWO TECHNOLOGY CO.,LTD.",
+    "org": "BEIJING KUWO TECHNOLOGY CO.,LTD.",
+    "pem_file": "manual-certs/b41fda8aaf95ee292d96e04b5307b18d6b7552d8a1ddc05ffd7d5b87102b11be.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-kuwo-technology-co-ltd-d6460e69",
+    "name": "BEIJING KUWO TECHNOLOGY CO.,LTD.",
+    "org": "BEIJING KUWO TECHNOLOGY CO.,LTD.",
+    "pem_file": "manual-certs/d6460e69bf7f3d2d6025f7c73d657326728eaf81b6bb39216d12495ce1439377.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-qihu-technology-co-ltd-2bf328af",
+    "name": "Beijing Qihu Technology Co., Ltd.",
+    "org": "Beijing Qihu Technology Co., Ltd.",
+    "pem_file": "manual-certs/2bf328af0ab77388574e65a851c9d533b7a5c5ad9979bbcaaca98b5ec895de22.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-qihu-technology-co-ltd-dbc27939",
+    "name": "Beijing Qihu Technology Co., Ltd.",
+    "org": "Beijing Qihu Technology Co., Ltd.",
+    "pem_file": "manual-certs/dbc27939dcd4ac7a333dd20bbc9aa254d0ffb691d2e0c2bd1f46a2ecf8c72002.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-qiyi-century-science-technology-co-ltd-27a24118",
+    "name": "BEIJING QIYI CENTURY SCIENCE&TECHNOLOGY CO.,LTD.",
+    "org": "BEIJING QIYI CENTURY SCIENCE&TECHNOLOGY CO.,LTD.",
+    "pem_file": "manual-certs/27a24118fa014753362bf3dcb6b27cb08e521f65b435c8985c80433f1f5d1f39.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-beijing-qiyi-century-science-technology-co-ltd-5f92e51c",
+    "name": "BEIJING QIYI CENTURY SCIENCE&TECHNOLOGY CO.,LTD.",
+    "org": "BEIJING QIYI CENTURY SCIENCE&TECHNOLOGY CO.,LTD.",
+    "pem_file": "manual-certs/5f92e51c7dd4ec1f9b31b71e073c30ec8595bc3775e2077b9a0ee542bc1c3953.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-beijing-qiyi-century-science-technology-co-ltd-79261f13",
+    "name": "BEIJING QIYI CENTURY SCIENCE&TECHNOLOGY CO.,LTD.",
+    "org": "BEIJING QIYI CENTURY SCIENCE&TECHNOLOGY CO.,LTD.",
+    "pem_file": "manual-certs/79261f13acdd43f0424d9bb3b4d17bc77140cf7c0c9bfa2be565863afa86b912.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-beijing-qiyi-century-science-technology-co-ltd-e4879cdd",
+    "name": "BEIJING QIYI CENTURY SCIENCE&TECHNOLOGY CO.,LTD.",
+    "org": "BEIJING QIYI CENTURY SCIENCE&TECHNOLOGY CO.,LTD.",
+    "pem_file": "manual-certs/e4879cdd90510ec2605832a5ef83e442d639ab7899389b7bafa292c5665597a4.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-beijing-rising-information-technology-corporatio-5df2913a",
+    "name": "Beijing Rising Information Technology Corporation Limited",
+    "org": "Beijing Rising Information Technology Corporation Limited",
+    "pem_file": "manual-certs/5df2913a8f33deaf7d15b739016eaa8b711ca36fceb98f8a9f9d5658f95ac279.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-rising-information-technology-corporatio-91004cd2",
+    "name": "Beijing Rising Information Technology Corporation Limited",
+    "org": "Beijing Rising Information Technology Corporation Limited",
+    "pem_file": "manual-certs/91004cd2d0ba0d16e902d5f86284bf0d2912acf3967fbfcc7218c54a5dff634b.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-rising-information-technology-corporatio-f27dc053",
+    "name": "Beijing Rising Information Technology Corporation Limited",
+    "org": "Beijing Rising Information Technology Corporation Limited",
+    "pem_file": "manual-certs/f27dc05343d048cb184efb10f3ce490e20eac087f8a11842548a5c616ddde76b.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-rising-network-security-technology-co-lt-1d60c868",
+    "name": "Beijing Rising Network Security Technology Co., Ltd.",
+    "org": "Beijing Rising Network Security Technology Co., Ltd.",
+    "pem_file": "manual-certs/1d60c868df5f9a4556f646817bade3e82c5bd1f467b581f9a65a4a9bd212731a.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-rising-network-security-technology-co-lt-5608958b",
+    "name": "Beijing Rising Network Security Technology Co., Ltd.",
+    "org": "Beijing Rising Network Security Technology Co., Ltd.",
+    "pem_file": "manual-certs/5608958bc2ca02cfb5813a024e58402195c45cffd1f75131660356b53e2dd4ea.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-sogou-technology-development-co-ltd-5ed78e52",
+    "name": "Beijing Sogou Technology Development Co., Ltd.",
+    "org": "Beijing Sogou Technology Development Co., Ltd.",
+    "pem_file": "manual-certs/5ed78e52bd1be2961f65b6041f418765db145ed2593d5237c3c4438560298fd1.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-sogou-technology-development-co-ltd-8cbd569f",
+    "name": "Beijing Sogou Technology Development Co., Ltd.",
+    "org": "Beijing Sogou Technology Development Co., Ltd.",
+    "pem_file": "manual-certs/8cbd569fbdbd873f91a7064be2efc042636b462d09fffae22c4c5cbec4ab3682.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-beijing-sohu-new-media-information-technology-co-e12ebbfd",
+    "name": "Beijing Sohu New Media Information Technology Co., Ltd.",
+    "org": "Beijing Sohu New Media Information Technology Co., Ltd.",
+    "pem_file": "manual-certs/e12ebbfd283dc73ea4b096abc6209497b4f48bf037b1c63646b21a21567dbdef.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-227c0556",
+    "name": "上海聚力传媒技术有限公司",
+    "org": "上海聚力传媒技术有限公司",
+    "pem_file": "manual-certs/227c0556c7b4b1491cf06ab9fcc3171bc4d546baed4de4829213e334cb534b47.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-2ee8b0d4",
+    "name": "上海广乐网络科技有限公司",
+    "org": "上海广乐网络科技有限公司",
+    "pem_file": "manual-certs/2ee8b0d4bdff4451cc2c0667417b3866a726a71764f2dd339816b52b6d7fdc74.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-3415f98f",
+    "name": "厦门美图网科技有限公司",
+    "org": "厦门美图网科技有限公司",
+    "pem_file": "manual-certs/3415f98fe29b20d7ac86d3bd96832ec869d71f11151ce3ae7d9780e57694236d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-37134edf",
+    "name": "合一网络技术（北京）有限公司",
+    "org": "合一网络技术（北京）有限公司",
+    "pem_file": "manual-certs/37134edf05d95d57b853823985fb38d2cd774eb5b56e9de05dc8ee5d12b81024.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-385726b9",
+    "name": "福建智度科技有限公司",
+    "org": "福建智度科技有限公司",
+    "pem_file": "manual-certs/385726b98c837efa3e86b3aa6ca8240596fcdd25cb05d9ea694d68bab03c2159.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-3ccecfe6",
+    "name": "上海聚力传媒技术有限公司",
+    "org": "上海聚力传媒技术有限公司",
+    "pem_file": "manual-certs/3ccecfe669968b7f1521e0997182430b0a2aeb45feda0407072dae48118ff8a0.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-462536a1",
+    "name": "海马云（天津）信息技术有限公司",
+    "org": "海马云（天津）信息技术有限公司",
+    "pem_file": "manual-certs/462536a164b37d0a0de5863bf34c06c1d68463b71a45c8264ae7e922e31b75af.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-4ee0a84d",
+    "name": "深圳市任网游科技发展有限公司",
+    "org": "深圳市任网游科技发展有限公司",
+    "pem_file": "manual-certs/4ee0a84dccc509c7cf1538149f3f5378a9620f46e5cb0811a78d232f081bad55.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-58bf3b20",
+    "name": "上海瑞创网络科技股份有限公司",
+    "org": "上海瑞创网络科技股份有限公司",
+    "pem_file": "manual-certs/58bf3b20331bf96a7211263828de04af9815ea72b08a2c0c99f79ff4c91cbc5b.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-611ae691",
+    "name": "福建智度科技有限公司",
+    "org": "福建智度科技有限公司",
+    "pem_file": "manual-certs/611ae6912228a014b75d30d33d9e6acc6a271cb290b1b139582b0255ed6ac520.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-6bc6c76b",
+    "name": "深圳市任网游科技发展有限公司",
+    "org": "深圳市任网游科技发展有限公司",
+    "pem_file": "manual-certs/6bc6c76b21df347b677acdd445cf21fff37a2b5f26c0edc6a636d10e5459c50f.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-6cb24168",
+    "name": "北京飓风互动科技有限公司",
+    "org": "北京飓风互动科技有限公司",
+    "pem_file": "manual-certs/6cb2416868107e634c8186cdb1bc8c2358728a488b8e74f407435b483c5f6e0d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-74a0ccc4",
+    "name": "上海剑圣网络科技有限公司",
+    "org": "上海剑圣网络科技有限公司",
+    "pem_file": "manual-certs/74a0ccc438f90cde62e5e1a2be53f155873eba8e2c9f2140cd157c4895534b00.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-77cdfba0",
+    "name": "重庆重橙网络科技有限公司",
+    "org": "重庆重橙网络科技有限公司",
+    "pem_file": "manual-certs/77cdfba0005bc2afd8ed67ffb0ad89d2ce3dadad6f68db3ebdc768fc86c1d272.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-79391cb5",
+    "name": "上海旭岑投资合伙企业（有限合伙）",
+    "org": "上海旭岑投资合伙企业（有限合伙）",
+    "pem_file": "manual-certs/79391cb5aa4b4cb9e8eaeeabdcbb1a40ab97a52f860361f08b777a83c82cf6e3.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-79cda82f",
+    "name": "上海瑞创网络科技股份有限公司",
+    "org": "上海瑞创网络科技股份有限公司",
+    "pem_file": "manual-certs/79cda82f5baeb6878c7d18cb396067ca9400940ea5527dcc54f76aeec37c8bd0.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-7dc1db36",
+    "name": "上海米提财富网络科技有限公司",
+    "org": "上海米提财富网络科技有限公司",
+    "pem_file": "manual-certs/7dc1db36a9f0a610633b9a0b33d260f8bc16a3084bb5139a143fc321f5f1ac94.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-7dc88b0a",
+    "name": "任子行网络技术股份有限公司",
+    "org": "任子行网络技术股份有限公司",
+    "pem_file": "manual-certs/7dc88b0a5d0a9f32d72212dbd2bb28b24bfe627668f2846e5a2b0186d4f00a7f.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-81726ae0",
+    "name": "合一网络技术（北京）有限公司",
+    "org": "合一网络技术（北京）有限公司",
+    "pem_file": "manual-certs/81726ae0e2eed98dfff6299f11716c9f0742b573cfe1ac010de7a14744ef0fd8.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-830e502e",
+    "name": "暴风集团股份有限公司",
+    "org": "暴风集团股份有限公司",
+    "pem_file": "manual-certs/830e502ed8a604ff1d01442a1a6488c2f6a1f97e520c2359777c6852a6574ec6.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-8747ee11",
+    "name": "厦门美图网科技有限公司",
+    "org": "厦门美图网科技有限公司",
+    "pem_file": "manual-certs/8747ee11f036f8103ede97a238513ab82da62838f949c69fb369288ab131fba7.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-8d6d11d4",
+    "name": "上海瑞创网络科技发展有限公司",
+    "org": "上海瑞创网络科技发展有限公司",
+    "pem_file": "manual-certs/8d6d11d40c6938707c725c47e99ca80c00212ee019060934c5d39711ab474f71.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-8ead8f1e",
+    "name": "厦门美图网科技有限公司",
+    "org": "厦门美图网科技有限公司",
+    "pem_file": "manual-certs/8ead8f1ef0f3e9281ab069287fb4a1b94f0a1008d80d38595c655fa6c7433b95.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-911b6c6c",
+    "name": "北京海誉动想科技股份有限公司",
+    "org": "北京海誉动想科技股份有限公司",
+    "pem_file": "manual-certs/911b6c6cb2a3f17cb76f49b50d4f7177c63a242a93ffeb929923d754325cdbc8.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-9a80d8f0",
+    "name": "中国电信股份有限公司",
+    "org": "中国电信股份有限公司",
+    "pem_file": "manual-certs/9a80d8f0b7f7b47e0df22af6d4271b63618798ad6bc197a5dd897d5d7e0be853.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-9ede23b9",
+    "name": "深圳市为爱普信息技术有限公司",
+    "org": "深圳市为爱普信息技术有限公司",
+    "pem_file": "manual-certs/9ede23b993e0c86831b9dc8d4ccc24c99a39dd9cd7a4090234491e2629e6aee3.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-a406a92c",
+    "name": "上海广乐网络科技有限公司",
+    "org": "上海广乐网络科技有限公司",
+    "pem_file": "manual-certs/a406a92c9ff0c093347f518e06e472a69a79d03464a99966e8df37ec26893143.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-abb43248",
+    "name": "福建智度科技有限公司",
+    "org": "福建智度科技有限公司",
+    "pem_file": "manual-certs/abb43248b87b113f6397cce349782f1b0ff6c73dc1f7aa11796421be97b16c46.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-adb02326",
+    "name": "上海剑圣网络科技有限公司",
+    "org": "上海剑圣网络科技有限公司",
+    "pem_file": "manual-certs/adb023264c5d72f009d59e8dd06a39f5af5d8ccb1dc8bf652fa47ece5663da0e.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-b3248c76",
+    "name": "杭州缪斯客网络科技有限公司",
+    "org": "杭州缪斯客网络科技有限公司",
+    "pem_file": "manual-certs/b3248c76489462656b5dbdc2ae11d16a80ad68efd44815beeb15d3172faed324.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-b8cf53e8",
+    "name": "中移互联网有限公司",
+    "org": "中移互联网有限公司",
+    "pem_file": "manual-certs/b8cf53e8e7890037ebd55a332819962eb61316214f22706530d60159ea7251c3.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-bf2ae79b",
+    "name": "福建智度科技有限公司",
+    "org": "福建智度科技有限公司",
+    "pem_file": "manual-certs/bf2ae79bdb00d17358ec599bc5ef6858fc7378ced0c7ede1e241d1c33542c79a.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-c1936a1e",
+    "name": "广东雨林木风计算机科技有限公司",
+    "org": "广东雨林木风计算机科技有限公司",
+    "pem_file": "manual-certs/c1936a1e7cb17419a5a8e29be15730c84d2f440206f74aa92ff2bfb477c29d09.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-c35127c7",
+    "name": "上海广乐网络科技有限公司",
+    "org": "上海广乐网络科技有限公司",
+    "pem_file": "manual-certs/c35127c7e5440f7572ec1e1fbcb6da9045cb830e4d7ab61599c19d06278a6c01.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-c36588b1",
+    "name": "广东雨林木风计算机科技有限公司",
+    "org": "广东雨林木风计算机科技有限公司",
+    "pem_file": "manual-certs/c36588b139c60f555c3fbecea19bbaf2f031c0f793ea71f9b8fcee013c983276.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-c60c238c",
+    "name": "上海米提财富网络科技有限公司",
+    "org": "上海米提财富网络科技有限公司",
+    "pem_file": "manual-certs/c60c238c8cb2e3282c2c41784c0f2a500725f03817c1d2b4202f16048445883a.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-cb0dc28b",
+    "name": "福建博瑞网络科技有限公司",
+    "org": "福建博瑞网络科技有限公司",
+    "pem_file": "manual-certs/cb0dc28b60abc8c07c1c7886b95532db2382d4cd1bc0d9f9dd518c2cf51ac701.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-cc2e8d95",
+    "name": "上海广乐网络科技有限公司",
+    "org": "上海广乐网络科技有限公司",
+    "pem_file": "manual-certs/cc2e8d95faa56e2333833496b489e4711a276b1a765b1f1da3ff3a1baf9cdfab.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-d2c88a8c",
+    "name": "上海瑞创网络科技股份有限公司",
+    "org": "上海瑞创网络科技股份有限公司",
+    "pem_file": "manual-certs/d2c88a8cdba434f3922297ab4ac0cab7d58aea3aa20c667c882945c6b1fa725e.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-dcb61c04",
+    "name": "合一网络技术（北京）有限公司",
+    "org": "合一网络技术（北京）有限公司",
+    "pem_file": "manual-certs/dcb61c04208ea0d8508a6ea5b3480caa6b811ec1f1735d0fe541946f99b50d04.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-cert-e3285566",
+    "name": "上海聚力传媒技术有限公司",
+    "org": "上海聚力传媒技术有限公司",
+    "pem_file": "manual-certs/e32855661a3706ea3ac21f6e6e482634302987cfcebc1359d72b3e010ef5f253.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-e5357bbd",
+    "name": "北京海誉动想科技股份有限公司",
+    "org": "北京海誉动想科技股份有限公司",
+    "pem_file": "manual-certs/e5357bbdd5ca59263da763bd422d78e337744d1193c7446224122cedf5cedb20.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-f6f81090",
+    "name": "上海聚力传媒技术有限公司",
+    "org": "上海聚力传媒技术有限公司",
+    "pem_file": "manual-certs/f6f81090dbed2fd7746ab21f8d5d5d6784b5e924009767f7c9671ead1b258dbf.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-cert-f91ce888",
+    "name": "上海剑圣网络科技有限公司",
+    "org": "上海剑圣网络科技有限公司",
+    "pem_file": "manual-certs/f91ce888d167edd2c2e5d7de5cb32fe40569d1f3c4754d603a823e44d0fd9503.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-china-mobile-group-guangdong-co-ltd-mobile-inter-bd0e2c44",
+    "name": "China Mobile Group Guangdong Co., Ltd. Mobile Internet Branch",
+    "org": "China Mobile Group Guangdong Co., Ltd. Mobile Internet Branch",
+    "pem_file": "manual-certs/bd0e2c44dc7b3c2dcca19ada0127135a54fd8e9fd4562903d214a7d437136683.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-china-mobile-internet-company-limited-46061d31",
+    "name": "China Mobile Internet Company Limited",
+    "org": "China Mobile Internet Company Limited",
+    "pem_file": "manual-certs/46061d31c264a9499b5f1724ab3efd15f41eedbc65d4a5eee7910c115dda1bd9.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-fox-information-technology-tianjin-limited-bd562594",
+    "name": "FOX INFORMATION TECHNOLOGY (TIANJIN) LIMITED",
+    "org": "FOX INFORMATION TECHNOLOGY (TIANJIN) LIMITED",
+    "pem_file": "manual-certs/bd5625942b4228925fca49d6e9d0a048a28222798cee91eb0b1f85627261a063.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-fuzhou-boyuan-wireless-websoft-technology-ltd-5d21d725",
+    "name": "Fuzhou BoYuan Wireless Websoft Technology Ltd.",
+    "org": "Fuzhou BoYuan Wireless Websoft Technology Ltd.",
+    "pem_file": "manual-certs/5d21d72526dabd0530bdf39428d47f193321bb53b9691518a92a42d942067fd4.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-guangzhou-tieren-network-technology-co-ltd-65357d9c",
+    "name": "Guangzhou Tieren Network Technology Co.,Ltd",
+    "org": "Guangzhou Tieren Network Technology Co.,Ltd",
+    "pem_file": "manual-certs/65357d9c7db2fc6131afc81d801032e2b170ec61152db88cdcf30dbdf749fdc4.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-guangzhou-tieren-network-technology-co-ltd-6a5331a7",
+    "name": "Guangzhou Tieren Network Technology Co.,Ltd.",
+    "org": "Guangzhou Tieren Network Technology Co.,Ltd.",
+    "pem_file": "manual-certs/6a5331a7c95d5b042dafba40f64f469b2131a9c91c4413ae6d65273ae2a5ce72.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-haiyu-dongxiang-co-ltd-e36a60ee",
+    "name": "Haiyu Dongxiang Co.,Ltd.",
+    "org": "Haiyu Dongxiang Co.,Ltd.",
+    "pem_file": "manual-certs/e36a60eee8d9c0dc4fa4829d323b070e8679d76ccfecd30bf3856df4b4dae643.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-hangzhou-alibaba-music-technology-co-ltd-936d7df2",
+    "name": "Hangzhou Alibaba Music Technology Co., Ltd",
+    "org": "Hangzhou Alibaba Music Technology Co., Ltd",
+    "pem_file": "manual-certs/936d7df28cf4b37d9898bba182fb98502321424be0e63e002fe8022414578924.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-hangzhou-shunwang-technology-co-ltd-01e8c4b4",
+    "name": "Hangzhou Shunwang Technology Co.,Ltd",
+    "org": "Hangzhou Shunwang Technology Co.,Ltd",
+    "pem_file": "manual-certs/01e8c4b416afef49fb773efa659760eaee4e5c52e95c129900d7040df5288c21.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-hangzhou-shunwang-technology-co-ltd-6a88f2f7",
+    "name": "Hangzhou Shunwang Technology Co.,Ltd",
+    "org": "Hangzhou Shunwang Technology Co.,Ltd",
+    "pem_file": "manual-certs/6a88f2f756baffc6db4dd63bff11a02b2a76130ce42bc6abd9c1263752fdc314.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-hangzhou-shunwang-technology-co-ltd-c0662f94",
+    "name": "Hangzhou Shunwang Technology Co.,Ltd",
+    "org": "Hangzhou Shunwang Technology Co.,Ltd",
+    "pem_file": "manual-certs/c0662f946e30cc1ed9531462dab5a4ba07e5fb2068c27038e50e2c17834afcd0.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-hangzhou-shunwang-technology-co-ltd-deacb464",
+    "name": "Hangzhou Shunwang Technology Co.,Ltd",
+    "org": "Hangzhou Shunwang Technology Co.,Ltd",
+    "pem_file": "manual-certs/deacb464bbb3324ef3cd6831766f4c94b99face340d2ff1660eb4952a22f7889.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-hangzhou-shunwang-technology-co-ltd-e5496699",
+    "name": "Hangzhou Shunwang Technology Co.,Ltd",
+    "org": "Hangzhou Shunwang Technology Co.,Ltd",
+    "pem_file": "manual-certs/e5496699db8a482815d1ae37c6b81cda7d7154f6af40152cbf36c485ae713bd0.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-kingsoft-security-co-ltd-bf10a132",
+    "name": "Kingsoft Security Co.,Ltd",
+    "org": "Kingsoft Security Co.,Ltd",
+    "pem_file": "manual-certs/bf10a1321a771f673cb6a23b762704303b90dd1472dc3b27adb95e32da9d7108.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-le-shi-internet-information-technology-corp-bei-02adce54",
+    "name": "LE SHI INTERNET INFORMATION & TECHNOLOGY CORP.,BEI JING",
+    "org": "LE SHI INTERNET INFORMATION & TECHNOLOGY CORP.,BEI JING",
+    "pem_file": "manual-certs/02adce545b93c9e9715aa2791272284d13d58dac4df3134dee6ada2d7a4ae8bf.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-le-shi-internet-information-technology-corp-bei-5ae9a3cc",
+    "name": "LE SHI INTERNET INFORMATION & TECHNOLOGY CORP.,BEI JING",
+    "org": "LE SHI INTERNET INFORMATION & TECHNOLOGY CORP.,BEI JING",
+    "pem_file": "manual-certs/5ae9a3cc095cd6d10ca30111eea5d44c2ebbd24a66d56da017e5e0ef767031e7.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-maxthon-technology-co-ltd-cb014c1d",
+    "name": "Maxthon Technology Co, Ltd.",
+    "org": "Maxthon Technology Co, Ltd.",
+    "pem_file": "manual-certs/cb014c1d1b137e59745a53a720e5b475fdb0e2e10f5c3e6ab8cd958c9104ba31.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-mydrivers-information-technology-co-ltd-zhengzho-47fc00f6",
+    "name": "Mydrivers Information Technology Co., Ltd (ZhengZhou)",
+    "org": "Mydrivers Information Technology Co., Ltd (ZhengZhou)",
+    "pem_file": "manual-certs/47fc00f652c6167a68179172acbd4627fdd37094cc1bd1b288b6ea1a7db81f82.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-netease-hangzhou-network-co-ltd-4ae4a2f5",
+    "name": "NetEase(Hangzhou) Network Co. Ltd.",
+    "org": "NetEase(Hangzhou) Network Co. Ltd.",
+    "pem_file": "manual-certs/4ae4a2f5749b6259d35e80eb39d3cbad77b790eb5503392060e229a6ccd61543.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-netease-hangzhou-network-co-ltd-8ba549ca",
+    "name": "NetEase(Hangzhou) Network Co. Ltd.",
+    "org": "NetEase(Hangzhou) Network Co. Ltd.",
+    "pem_file": "manual-certs/8ba549ca57d96f3ecdf6dfabc08840a451332a189b4adb9a031a7986a554a7df.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-netease-hangzhou-network-co-ltd-a0eb51c9",
+    "name": "NetEase(Hangzhou) Network Co. Ltd.",
+    "org": "NetEase(Hangzhou) Network Co. Ltd.",
+    "pem_file": "manual-certs/a0eb51c9b371ca5187328480306f222918d09de330aa2d40e6e25fc1fbcd27cd.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-netease-hangzhou-network-co-ltd-a20a4ae8",
+    "name": "NetEase(Hangzhou) Network Co. Ltd.",
+    "org": "NetEase(Hangzhou) Network Co. Ltd.",
+    "pem_file": "manual-certs/a20a4ae856d789f1685effc705aa588bdd24c069bbaaeb464efdb5ef5ff8ccda.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-pplive-corporation-597301c5",
+    "name": "PPLive Corporation",
+    "org": "PPLive Corporation",
+    "pem_file": "manual-certs/597301c5fe49ec5e37da6c27d429588f3236d4ef653966dfd3d1c02fc1236ba2.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-pplive-corporation-73b11fde",
+    "name": "PPLive Corporation",
+    "org": "PPLive Corporation",
+    "pem_file": "manual-certs/73b11fdef59ea57e5b88e0cd585d4654959d4814fe09a411eb23bdf62994359e.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-pplive-corporation-77800067",
+    "name": "PPLive Corporation",
+    "org": "PPLive Corporation",
+    "pem_file": "manual-certs/7780006777e1b4f0f29a0dd8041f590b39dde9c7cb466b17411b28a507eef056.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-qihoo-360-software-beijing-company-limited-0c9e4ae0",
+    "name": "Qihoo 360 Software (Beijing) Company Limited",
+    "org": "Qihoo 360 Software (Beijing) Company Limited",
+    "pem_file": "manual-certs/0c9e4ae0b30089f2608168012d7d453ce982ccacc709d566c0add9dab14c7e15.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-qihoo-360-software-beijing-company-limited-36160176",
+    "name": "Qihoo 360 Software (Beijing) Company Limited",
+    "org": "Qihoo 360 Software (Beijing) Company Limited",
+    "pem_file": "manual-certs/36160176c2b4b9596f7ec96f38a3f33b3583bb1d0d9c569c34e520cf0490172e.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-qihoo-360-software-beijing-company-limited-bf14ac18",
+    "name": "Qihoo 360 Software (Beijing) Company Limited",
+    "org": "Qihoo 360 Software (Beijing) Company Limited",
+    "pem_file": "manual-certs/bf14ac18f94ab836e88591b971fa00ac7a690a22e1354016059fbc12351558c8.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shanda-computer-shanghai-co-ltd-4e2bc65c",
+    "name": "Shanda Computer (Shanghai) Co., Ltd.",
+    "org": "Shanda Computer (Shanghai) Co., Ltd.",
+    "pem_file": "manual-certs/4e2bc65c642f8a742c3d6bd7ba41927cddb45fb3ce3e84ce5b40f980a39dd603.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-shanda-computer-shanghai-co-ltd-883a7244",
+    "name": "Shanda Computer (Shanghai) Co., Ltd.",
+    "org": "Shanda Computer (Shanghai) Co., Ltd.",
+    "pem_file": "manual-certs/883a72440ac4a6812cb3523d36cd2fa4d46b729ff9f21e3c0909104e2c1de455.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-shanghai-2345-mobile-technology-co-ltd-546dcdaf",
+    "name": "Shanghai 2345 Mobile Technology Co., Ltd.",
+    "org": "Shanghai 2345 Mobile Technology Co., Ltd.",
+    "pem_file": "manual-certs/546dcdaf7d242af21549b82e155762897577049bfcb4a133ea6cf14b20ea73f4.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shanghai-2345-mobile-technology-co-ltd-c68c99f2",
+    "name": "Shanghai 2345 Mobile Technology Co., Ltd.",
+    "org": "Shanghai 2345 Mobile Technology Co., Ltd.",
+    "pem_file": "manual-certs/c68c99f2351cede7946bd3a82ef3c0cb96338ad7d2daa7950f327899ac3d2695.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shanghai-2345-mobile-technology-co-ltd-cd128ef3",
+    "name": "Shanghai 2345 Mobile Technology Co., Ltd.",
+    "org": "Shanghai 2345 Mobile Technology Co., Ltd.",
+    "pem_file": "manual-certs/cd128ef365e6167f32a32d8b2f290a44898e5bb4f29e11767b0293a3b756217b.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shanghai-2345-mobile-technology-co-ltd-d06b2950",
+    "name": "Shanghai 2345 Mobile Technology Co., Ltd.",
+    "org": "Shanghai 2345 Mobile Technology Co., Ltd.",
+    "pem_file": "manual-certs/d06b29502dc35d627fb7dccbbd20e55e558bc74963d704a8a29a1654dadc84e6.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shanghai-2345-network-technology-co-ltd-0b10536a",
+    "name": "Shanghai 2345 Network Technology Co.,Ltd",
+    "org": "Shanghai 2345 Network Technology Co.,Ltd",
+    "pem_file": "manual-certs/0b10536a4597088b1dba6010d13de228aba6a2b1a3a31c80508962934896b423.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shanghai-2345-network-technology-co-ltd-4ff3fe01",
+    "name": "Shanghai 2345 Network Technology Co.,Ltd",
+    "org": "Shanghai 2345 Network Technology Co.,Ltd",
+    "pem_file": "manual-certs/4ff3fe012aafb9bbec92d2edef94fd804f86024b4917f9f2be139839929a12b6.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shanghai-2345-network-technology-co-ltd-7f649d87",
+    "name": "Shanghai 2345 Network Technology Co.,Ltd",
+    "org": "Shanghai 2345 Network Technology Co.,Ltd",
+    "pem_file": "manual-certs/7f649d876076fb5fff88a0d167da081eaa2fec11525c35ccc494c615d486b36d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shanghai-quan-tudou-network-technology-co-ltd-72311213",
+    "name": "Shanghai Quan Tudou Network Technology Co., Ltd.",
+    "org": "Shanghai Quan Tudou Network Technology Co., Ltd.",
+    "pem_file": "manual-certs/7231121319ec52d7b9c32f2be8e19d520bf6c55e386b5fa2c59cc521ab1d7697.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-drivethelife-software-technology-co-ltd-18b168ec",
+    "name": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "org": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "pem_file": "manual-certs/18b168ec1d4398bf1950b55a00f601eebec4e82034633ae9b8564f25b5597ccd.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-drivethelife-software-technology-co-ltd-1c2549fc",
+    "name": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "org": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "pem_file": "manual-certs/1c2549fccbba081e732bf754dfc5bb994d1ef652f27d0740504cf6fa925418a1.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-drivethelife-software-technology-co-ltd-2b9fca33",
+    "name": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "org": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "pem_file": "manual-certs/2b9fca33b93772545e74bf0201e2ba37ce67fc0f7e75d4c093ce11daa7d6f754.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-drivethelife-software-technology-co-ltd-4a99a8bd",
+    "name": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "org": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "pem_file": "manual-certs/4a99a8bd2f6ded3ad47a440d584a376a7fd20bc90f0b31609bee5ebaa7ecdbb3.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-drivethelife-software-technology-co-ltd-af2f7202",
+    "name": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "org": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "pem_file": "manual-certs/af2f72023d42fa37bacde6ae2ff3332a15bc82c8d6b9cb7cb17649daf54bce16.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-drivethelife-software-technology-co-ltd-eb26270b",
+    "name": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "org": "Shenzhen DriveTheLife Software Technology Co.Ltd",
+    "pem_file": "manual-certs/eb26270b1531c6feed109c49ab115802c6316fd873386bd522a6df5281211b4f.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-smartspace-software-technology-co-limit-9a069ab3",
+    "name": "Shenzhen Smartspace Software technology Co.,Limited",
+    "org": "Shenzhen Smartspace Software technology Co.,Limited",
+    "pem_file": "manual-certs/9a069ab39b6703bad84b3ddf1d3c7f5e98b5e804d45a2b8e447590f6c5f96dc6.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-thinksky-technology-co-ltd-1901c5ff",
+    "name": "Shenzhen Thinksky Technology Co.,Ltd",
+    "org": "Shenzhen Thinksky Technology Co.,Ltd",
+    "pem_file": "manual-certs/1901c5ffd9fa5ff3e88b8e54e3644cb994703c24fb662c1a6a496375ae3e6a77.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-thinksky-technology-co-ltd-2b85f078",
+    "name": "Shenzhen Thinksky Technology Co.,Ltd",
+    "org": "Shenzhen Thinksky Technology Co.,Ltd",
+    "pem_file": "manual-certs/2b85f078b652c494d56cec524e89a5493d71564165cd1077e35aa7db9bedd810.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-thinksky-technology-co-ltd-698624e1",
+    "name": "Shenzhen Thinksky Technology Co.,Ltd",
+    "org": "Shenzhen Thinksky Technology Co.,Ltd",
+    "pem_file": "manual-certs/698624e1d3cca73d9406356f18f6b8ac3ef8b592c019fcceaa69db2b747eae61.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-thunder-networking-technologies-ltd-68887a75",
+    "name": "ShenZhen Thunder Networking Technologies Ltd.",
+    "org": "ShenZhen Thunder Networking Technologies Ltd.",
+    "pem_file": "manual-certs/68887a7553919084d0ac9648dbddeecefacf729457661cde824c5f477a5c8e4c.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-thunder-networking-technologies-ltd-8fb47562",
+    "name": "ShenZhen Thunder Networking Technologies Ltd.",
+    "org": "ShenZhen Thunder Networking Technologies Ltd.",
+    "pem_file": "manual-certs/8fb47562286677514075bc38d1cfd2b73481d93cb3f9c23f9ac3e6414ef34a6f.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-thunder-networking-technologies-ltd-9f3a5190",
+    "name": "ShenZhen Thunder Networking Technologies Ltd.",
+    "org": "ShenZhen Thunder Networking Technologies Ltd.",
+    "pem_file": "manual-certs/9f3a51901ae2d009b7725d2f9f1fd31d8d5177248655ac8ff88e1f83ec44cace.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-thunder-networking-technologies-ltd-bb24162d",
+    "name": "ShenZhen Thunder Networking Technologies Ltd.",
+    "org": "ShenZhen Thunder Networking Technologies Ltd.",
+    "pem_file": "manual-certs/bb24162d1d92486b9dc5026a814b519a0f048a706218ae24f234badff42ab32d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-thunder-networking-technologies-ltd-c323b429",
+    "name": "ShenZhen Thunder Networking Technologies Ltd.",
+    "org": "ShenZhen Thunder Networking Technologies Ltd.",
+    "pem_file": "manual-certs/c323b42920139501474941d18340b25abe0aa4f1a3b86be2d882cdf06316a1cc.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-shenzhen-xunlei-networking-technologies-ltd-7c6876f7",
+    "name": "ShenZhen Xunlei Networking Technologies Ltd.",
+    "org": "ShenZhen Xunlei Networking Technologies Ltd.",
+    "pem_file": "manual-certs/7c6876f735bbc4e9ec059a1b0c52b6ec9e0d5a9e2733494664ab166b787aeaa4.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-sogou-com-2b2ed68a",
+    "name": "Sogou.com",
+    "org": "Sogou.com",
+    "pem_file": "manual-certs/2b2ed68a87125f941306ffc52a3c07022e62fae23515ad96ff6e75cec252397d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-sogou-com-e61b3527",
+    "name": "Sogou.com",
+    "org": "Sogou.com",
+    "pem_file": "manual-certs/e61b3527ddf9535b9b78b865177d124d663d44772d5a187ecaa74532397842d0.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-sogou-com-efe638ac",
+    "name": "Sogou.com",
+    "org": "Sogou.com",
+    "pem_file": "manual-certs/efe638ac37d14724b28416231815d66a371266577188ab522aa1685c0e3eee79.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-sogou-com-feb2a42e",
+    "name": "Sogou.com",
+    "org": "Sogou.com",
+    "pem_file": "manual-certs/feb2a42e63d781b5ffb91ceb7a876f5d952488858589f79aec4e3dc32fb05625.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-taobao-china-software-co-ltd-0c605d14",
+    "name": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "org": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "pem_file": "manual-certs/0c605d14111297e55e746d91f62cb7daeebaf650bf1d42c3347852204ff91664.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-taobao-china-software-co-ltd-121d8670",
+    "name": "TaoBao(china) Software Co., Ltd",
+    "org": "TaoBao(china) Software Co., Ltd",
+    "pem_file": "manual-certs/121d867034b712e509e60187681e6818f88dd9d42e641e5ed8c3efaf2f79733d.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-taobao-china-software-co-ltd-419b9e25",
+    "name": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "org": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "pem_file": "manual-certs/419b9e252d0042237b08937fe27d542e4f7b1f0f80f1dd825fde03a5b34fcf7a.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-taobao-china-software-co-ltd-49fc8690",
+    "name": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "org": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "pem_file": "manual-certs/49fc86906136c8ef50802ad6828f04cbfcc5c6e61edadc29bd1a21a60cd66e2a.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-taobao-china-software-co-ltd-8a67ed1d",
+    "name": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "org": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "pem_file": "manual-certs/8a67ed1ddc1753166844874b35d29959795ec6b3208bdf3cac3d5cea22de4c15.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-taobao-china-software-co-ltd-a28e678e",
+    "name": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "org": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "pem_file": "manual-certs/a28e678e99c0bcf35ec98dd8739e2d27df1e4e70e98d757359189ee4192e83b4.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-taobao-china-software-co-ltd-d10214fc",
+    "name": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "org": "TAOBAO (CHINA) SOFTWARE CO.,LTD.",
+    "pem_file": "manual-certs/d10214fcfafe74f5919f431b67e78d823afff23182edbf60ed434a5d083b102e.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-tencent-technology-shenzhen-company-limited-16db61b6",
+    "name": "Tencent Technology(Shenzhen) Company Limited",
+    "org": "Tencent Technology(Shenzhen) Company Limited",
+    "pem_file": "manual-certs/16db61b6f85e044f6de44775ec093befda52c35c4ab1424e9463c01b5e11e386.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-tencent-technology-shenzhen-company-limited-2b06647b",
+    "name": "Tencent Technology(Shenzhen) Company Limited",
+    "org": "Tencent Technology(Shenzhen) Company Limited",
+    "pem_file": "manual-certs/2b06647b44bf7fb4a04964e06be73b81d5a9591398160bf740239d65c002b9e2.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-tencent-technology-shenzhen-company-limited-42ff53d8",
+    "name": "Tencent Technology(Shenzhen) Company Limited",
+    "org": "Tencent Technology(Shenzhen) Company Limited",
+    "pem_file": "manual-certs/42ff53d8fceb051563180fffdae31ab935d83cc91c0d69563d8f52d2acf34fc4.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-tencent-technology-shenzhen-company-limited-b20e2552",
+    "name": "Tencent Technology(Shenzhen) Company Limited",
+    "org": "Tencent Technology(Shenzhen) Company Limited",
+    "pem_file": "manual-certs/b20e25527d3929213673d0443afa395b57a6788ad1d2e88059e87003539b1c05.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-tencent-technology-shenzhen-company-limited-b7464975",
+    "name": "Tencent Technology(Shenzhen) Company Limited",
+    "org": "Tencent Technology(Shenzhen) Company Limited",
+    "pem_file": "manual-certs/b74649751e7c8d98a372bf70bd1b31ebfe2114cf2e0a1dd87620779f3a8474f9.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-tencent-technology-shenzhen-company-limited-f7429eab",
+    "name": "Tencent Technology(Shenzhen) Company Limited",
+    "org": "Tencent Technology(Shenzhen) Company Limited",
+    "pem_file": "manual-certs/f7429eab7574183e7858e4130a58b81262677b6c9b185b5fae4f4d79298177b0.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-uc-mobile-china-co-ltd-2de803b5",
+    "name": "UC Mobile (China) Co., Ltd.",
+    "org": "UC Mobile (China) Co., Ltd.",
+    "pem_file": "manual-certs/2de803b55f02f59623a907c03a7ff95c87de50f36e4ae3a1d7ce08729c6ac411.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-uc-mobile-limited-c2863865",
+    "name": "UC Mobile Limited",
+    "org": "UC Mobile Limited",
+    "pem_file": "manual-certs/c28638653f1d514a4a3cdff18a96067829a3fe992d8b7b9b0750bc1d4cc22df2.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-wandou-technology-ltd-77259b41",
+    "name": "Wandou Technology Ltd",
+    "org": "Wandou Technology Ltd",
+    "pem_file": "manual-certs/77259b4198f231385fabc66b4285afe9b0e2d44763701286cc197c314e9bfa6e.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-xiamen-yitianxia-network-technology-co-ltd-cf421417",
+    "name": "Xiamen Yitianxia Network Technology Co., Ltd",
+    "org": "Xiamen Yitianxia Network Technology Co., Ltd",
+    "pem_file": "manual-certs/cf42141784dd28270ce9d3e1fd3e3f7ba739e9121013e6ef45a07f3808ca7577.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "cn-code-signing-yy-inc-042f6b49",
+    "name": "YY Inc.",
+    "org": "YY Inc.",
+    "pem_file": "manual-certs/042f6b49114f579ea950b438339446a54c3351a1c09d36e428bc0581bd71da38.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-yy-inc-7ccd7f26",
+    "name": "YY Inc.",
+    "org": "YY Inc.",
+    "pem_file": "manual-certs/7ccd7f26552f65d346193ed1b83539a8ebae7bb1bd5a6ff97f6ceb66c59a4c9b.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-yy-inc-877f7875",
+    "name": "YY Inc.",
+    "org": "YY Inc.",
+    "pem_file": "manual-certs/877f7875885a6d3397e0d7c61abb99fe514fc9020a0128f4d7afc7db25929ca7.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-yy-inc-bcbb06af",
+    "name": "YY Inc.",
+    "org": "YY Inc.",
+    "pem_file": "manual-certs/bcbb06af2a08737af6b0f0dd6f6705a06cc866a31b86fafc8e6c43becfad3f8b.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-zhuhai-kingsoft-office-software-co-ltd-01c044ca",
+    "name": "Zhuhai Kingsoft Office Software Co.,Ltd",
+    "org": "Zhuhai Kingsoft Office Software Co.,Ltd",
+    "pem_file": "manual-certs/01c044cae4d631f237411c23edf41c3a53b712e31f394e151090b86247233e76.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-zhuhai-kingsoft-office-software-co-ltd-52732307",
+    "name": "Zhuhai Kingsoft Office Software Co., Ltd.",
+    "org": "Zhuhai Kingsoft Office Software Co., Ltd.",
+    "pem_file": "manual-certs/527323076025c27fd111dda42db9e295b5b013aff8ddc5d5e5d2ddfc314f511a.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-zhuhai-kingsoft-office-software-co-ltd-819aa057",
+    "name": "Zhuhai Kingsoft Office Software Co.,Ltd",
+    "org": "Zhuhai Kingsoft Office Software Co.,Ltd",
+    "pem_file": "manual-certs/819aa0571b993fecf78de3fbe77dde019a0c8ac003a762572016e1addff45182.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-zhuhai-kingsoft-office-software-co-ltd-8e0b1097",
+    "name": "Zhuhai Kingsoft Office Software Co., Ltd.",
+    "org": "Zhuhai Kingsoft Office Software Co., Ltd.",
+    "pem_file": "manual-certs/8e0b109744b4e759b3b4f737a74a82d5d1592cc7327ebc22ed046f80d3fc124c.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-zhuhai-kingsoft-office-software-co-ltd-9d6637e5",
+    "name": "Zhuhai Kingsoft Office Software Co.,Ltd",
+    "org": "Zhuhai Kingsoft Office Software Co.,Ltd",
+    "pem_file": "manual-certs/9d6637e5fff8002b24d932827fff56f4307a1a75892ad40608168c0693b3da03.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-code-signing-zhuhai-kingsoft-office-software-co-ltd-9ee1f8df",
+    "name": "Zhuhai Kingsoft Office Software Co.,Ltd",
+    "org": "Zhuhai Kingsoft Office Software Co.,Ltd",
+    "pem_file": "manual-certs/9ee1f8dfc257c3bddf6391d993f0c640483c282039f9fb166ca88e8fdcc25450.pem",
+    "region": "cn",
+    "category": "code_signing",
+    "severity": "medium",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (bigtech)",
+    "tier": "bigtech"
+  },
+  {
+    "id": "cn-cross-signed-ca-ca-497f91db",
+    "name": "CA 沃通根证书",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/497f91db583f82148ea52b6cfa9a3c19d8e5b067ebf6ddad78e96c956cbcd881.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-ca-5cc0cc1e",
+    "name": "CA 沃通根证书",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/5cc0cc1ed2dd84d78f047fcddc75deb96800143969b67e56d3db346459c00715.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-ca-aaa20972",
+    "name": "CA 沃通根证书",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/aaa20972eb7aa4f59c291f68a46b23da75fb13686f25bef1fe48831fc9f6a1c4.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-ca-e81e5374",
+    "name": "CA 沃通根证书",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/e81e53747e2e060d4623974b9efdd1da4bebdcaed456efc63d0d5058c8b25597.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-certification-authority-of-wosign-11e1a76d",
+    "name": "Certification Authority of WoSign",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/11e1a76d16e4055b2dc197a0546ade54509a7bb612d8eb863997691edeadb9e8.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-certification-authority-of-wosign-5d063fcb",
+    "name": "Certification Authority of WoSign",
+    "org": "WoSign eCommerce Services Limited",
+    "pem_file": "manual-certs/5d063fcb48eb827872f7ea6a5f6ff7e33cb3b556852c6df89b3479a36f17b68b.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-certification-authority-of-wosign-8b97f276",
+    "name": "Certification Authority of WoSign",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/8b97f276e45686ce8990bb21e4498f34a4aaaaf0e183933ed5a2476f4809b3cc.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-certification-authority-of-wosign-be9ef677",
+    "name": "Certification Authority of WoSign",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/be9ef677064aa687ce460543e638fe95ef1041dcfbbc74e99f1be1573d1c4ab7.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-certification-authority-of-wosign-ce7e10b3",
+    "name": "Certification Authority of WoSign",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/ce7e10b3ea550920c2be9d391cb7823a7e8f5bfcd3f13c7e11066a190e5b852d.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-certification-authority-of-wosign-dd1cf83c",
+    "name": "Certification Authority of WoSign",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/dd1cf83c62ccd0e0b45ce2f6ac77e7a67b77eda2d8f5602ad0f62317dd234fd7.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-certification-authority-of-wosign-g2-1092c43d",
+    "name": "Certification Authority of WoSign G2",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/1092c43d57bcda0af70291e37fdde88b02de83e3f4013272d4ca2ae3c7498fe4.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-cnnic-ssl-29028c4c",
+    "name": "CNNIC SSL",
+    "org": "CNNIC SSL",
+    "pem_file": "manual-certs/29028c4cb4ca94a3233338fc935ae2ef359e4db7c1d0d0978c062ba260b23f66.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-startcom-br-ssl-ica-6d9a2581",
+    "name": "StartCom BR SSL ICA",
+    "org": "StartCom CA",
+    "pem_file": "manual-certs/6d9a258172f5cd1bdff447ef64f9a9593070f4accbfd07465e4a7cbd205a5cfc.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-startcom-ev-ssl-ica-f6044a7b",
+    "name": "StartCom EV SSL ICA",
+    "org": "StartCom CA",
+    "pem_file": "manual-certs/f6044a7b147c26babab17c5189a09be781919e95e26f8014d6a8b9880a6babed.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wosign-client-authority-6a8bc98c",
+    "name": "WoSign Client Authority",
+    "org": "WoSign, Inc.",
+    "pem_file": "manual-certs/6a8bc98c527338344b3d849909c57d206636a89205750783dc9139961420e1e2.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wosign-ev-ssl-ca-c0ab07d9",
+    "name": "WoSign EV SSL CA",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/c0ab07d9071a4cc1d34409178f8bca058310a8b111ddcfa655658760226f50f9.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wosign-ov-ssl-ca-c7f546f0",
+    "name": "WoSign OV SSL CA",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/c7f546f0c76c9a0da9992e9884e6248b7ca2bb6ade838bd7a03a8c41ee2a3064.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wosign-premium-server-authority-778e8ce4",
+    "name": "WoSign Premium Server Authority",
+    "org": "WoSign, Inc.",
+    "pem_file": "manual-certs/778e8ce43ef5ed134fa2d0ca6330518072c1ff88c8421505068e00303f21e9fb.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wosign-server-authority-75c3023a",
+    "name": "WoSign Server Authority",
+    "org": "WoSign, Inc.",
+    "pem_file": "manual-certs/75c3023adbe27d64d665de14d75b8c7a92dd0d39a4c3b2e8aaf3790008e97f5a.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wosign-sgc-server-authority-936f176e",
+    "name": "WoSign SGC Server Authority",
+    "org": "WoSign, Inc.",
+    "pem_file": "manual-certs/936f176e576a1babbc4d7d879823626edb009a2f0b31f82de4e4498616b39e9d.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrus-ev-ssl-pro-ca-07053138",
+    "name": "WoTrus EV SSL Pro CA",
+    "org": "WoTrus CA Limited",
+    "pem_file": "manual-certs/070531383ccd100d3e9cd964db07aa5e845a0686f2eae3bc8a627b182057b1f1.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrus-ov-ssl-pro-ca-09033fe2",
+    "name": "WoTrus OV SSL Pro CA",
+    "org": "WoTrus CA Limited",
+    "pem_file": "manual-certs/09033fe23996fe4a59c4c0f523d2560e31dfe4c17d8ea1403d429a971f4bd65a.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrust-client-authority-29f7c8e8",
+    "name": "WoTrust Client Authority",
+    "org": "Wotone Communications, Inc.",
+    "pem_file": "manual-certs/29f7c8e81f37f778383f6d2ea223035c1688b59947588a71d0c1f4787e3ee0b2.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrust-premium-server-authority-b572a23d",
+    "name": "WoTrust Premium Server Authority",
+    "org": "Wotone Communications, Inc.",
+    "pem_file": "manual-certs/b572a23d579f2055141c259aa02af48ed8e34ea001ddda6e17d610eec294976c.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrust-premium-server-authority-eb4bbabe",
+    "name": "WoTrust Premium Server Authority",
+    "org": "Wotone Communications, Inc.",
+    "pem_file": "manual-certs/eb4bbabea053d18f5977f124c6673abc0001bf4756f1aac5edde28f032eae73d.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrust-server-authority-2ca1bf84",
+    "name": "WoTrust Server Authority",
+    "org": "Wotone Communications, Inc.",
+    "pem_file": "manual-certs/2ca1bf84736411f0e12abb38727b5fde3399f1edc43d79c4df2aa93216c33f1b.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrust-server-authority-4bbab599",
+    "name": "WoTrust Server Authority",
+    "org": "Wotone Communications, Inc.",
+    "pem_file": "manual-certs/4bbab5991dc4362d0f34832cb999564ddd1c1842b4e7f91e8d21e38b674d1a96.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrust-sgc-server-authority-bbe54d45",
+    "name": "WoTrust SGC Server Authority",
+    "org": "Wotone Communications, Inc.",
+    "pem_file": "manual-certs/bbe54d4590e5fb50fcdf340fd82e77c32bc667a35e1f03ca55b562f75c19d42a.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-cross-signed-ca-wotrust-sgc-server-authority-bd1a9219",
+    "name": "WoTrust SGC Server Authority",
+    "org": "Wotone Communications, Inc.",
+    "pem_file": "manual-certs/bd1a9219c056db9858245420effd82cbbee9b90f3760dfe80a0470878293641e.pem",
+    "region": "cn",
+    "category": "cross_signed_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-intermediate-ca-ca-8babd167",
+    "name": "CA 沃通根证书",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/8babd167d57e6683795d11b804e3e5dcc3c605b96a02986bc20a0d7bbd01268c.pem",
+    "region": "cn",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning CA)",
+    "notes": "WoSign/WoTrust code-signing CA"
+  },
+  {
+    "id": "cn-intermediate-ca-certification-authority-of-wosign-b59e24ef",
+    "name": "Certification Authority of WoSign",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/b59e24efe2738fc05ad7845499a7ca8ba4571b754d95fd5f3e9353f1e3115083.pem",
+    "region": "cn",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning CA)",
+    "notes": "WoSign/WoTrust code-signing CA"
+  },
+  {
+    "id": "cn-intermediate-ca-cnnic-ssl-289fd11e",
+    "name": "CNNIC SSL",
+    "org": "CNNIC SSL",
+    "pem_file": "manual-certs/289fd11eb4db4d7e3e66f17d5a7a2c861130a540b846ff9d9f73b82df24baef9.pem",
+    "region": "cn",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-intermediate-ca-wosign-code-signing-authority-08e739fb",
+    "name": "WoSign Code Signing Authority",
+    "org": "WoSign, Inc.",
+    "pem_file": "manual-certs/08e739fbb3ed76f7d5426c006e09108f2e3c0cf041a7755235b8d573702754f3.pem",
+    "region": "cn",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning CA)",
+    "notes": "WoSign/WoTrust code-signing CA"
+  },
+  {
+    "id": "cn-intermediate-ca-wosign-code-signing-ca-7b0bc356",
+    "name": "WoSign Code Signing CA",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/7b0bc3563d43309118f560a6c99a221c35399b10293f73be41a12aca0338075f.pem",
+    "region": "cn",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning CA)",
+    "notes": "WoSign/WoTrust code-signing CA"
+  },
+  {
+    "id": "cn-intermediate-ca-wosign-ev-code-signing-pro-ca-f6dfded6",
+    "name": "WoSign EV Code Signing Pro CA",
+    "org": "WoSign CA Limited",
+    "pem_file": "manual-certs/f6dfded61ff88ef10b9e6dcfbce0f1615e05866cebafcd6d48aee80132c70347.pem",
+    "region": "cn",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning CA)",
+    "notes": "WoSign/WoTrust code-signing CA"
+  },
+  {
+    "id": "cn-intermediate-ca-wotrust-code-signing-authority-549c51bc",
+    "name": "WoTrust Code Signing Authority",
+    "org": "Wotone Communications, Inc.",
+    "pem_file": "manual-certs/549c51bce935f29d06bb20a494120512b06c01056881068fb4b3a90a9fb4fc20.pem",
+    "region": "cn",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning CA)",
+    "notes": "WoSign/WoTrust code-signing CA"
+  },
+  {
+    "id": "cn-local-ca-abc-test-ca-2efa95ba",
+    "name": "ABC TEST CA",
+    "org": "ABC",
+    "pem_file": "manual-certs/2efa95ba6a11820b75a03a1715604f1e9154a2d42e6b46a332e19334297383a8.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-abc2048-2ebbb17c",
+    "name": "ABC2048",
+    "org": "ABC",
+    "pem_file": "manual-certs/2ebbb17c711382ff79df69c2ae96038d28f537d3d437994c0055600c69df8464.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-alibaba-com-corporation-root-ca-167206cb",
+    "name": "Alibaba.com Corporation Root CA",
+    "org": "Alibaba.com Corporation",
+    "pem_file": "manual-certs/167206cb71430e8b8f0215c8e727ee12f09c0d3ec8f0b22a92aa7f2059b04394.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-alipay-root-7a0ab8ec",
+    "name": "ALIPAY_ROOT",
+    "org": "Alipay.com Co.,Ltd",
+    "pem_file": "manual-certs/7a0ab8ec80e275758dfcca9f54572e8c21814fbb2ab5660ee753d83bdcb8d673.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-alipay-trust-network-53e6266d",
+    "name": "Alipay Trust NetWork",
+    "org": "Alipay.com Corporation",
+    "pem_file": "manual-certs/53e6266d34382b30aa08c6021fa8036ad85f7d19b5f04d8f19879a66a482607e.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-anxin-ca-root-36a97328",
+    "name": "AnXin CA Root",
+    "org": "AnXin CA",
+    "pem_file": "manual-certs/36a97328e2e7d30e06ff5c356ae928767200f3b247ca85b78c887effacecae6a.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-anxin-ca-root-9b88f372",
+    "name": "AnXin CA Root",
+    "org": "AnXin CA",
+    "pem_file": "manual-certs/9b88f372c480232ea217993aea59d773d506f11b610982160930cccc8ecd4e8b.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-beijing-root-ca-773ed44f",
+    "name": "BeiJing ROOT CA",
+    "org": "BJCA",
+    "pem_file": "manual-certs/773ed44f7b82728451593da1c2f6126a7e34b9903900a96e8c89764d907df121.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-bocomca-fa20d11c",
+    "name": "BOCOMCA",
+    "org": "BANKCOMM CA",
+    "pem_file": "manual-certs/fa20d11ccff481b409003c017b4e2b1d2c09ed6209bfa2db199d1dbf64b811fb.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-ccb-ca-root-385b4468",
+    "name": "CCB CA ROOT",
+    "org": "CCB",
+    "pem_file": "manual-certs/385b4468f674dc0280342cff4fab8460db7ce825b9486689fd60458df744573c.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-ccb-ca-root-81d1e56e",
+    "name": "CCB CA ROOT",
+    "org": "CCB",
+    "pem_file": "manual-certs/81d1e56e231b9407c54ccab9020b9e015b2cbb832292f648b5278075d332b2db.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cernic-ca-5c1d2c51",
+    "name": "CERNIC CA",
+    "org": "CERNIC",
+    "pem_file": "manual-certs/5c1d2c51ba83de84d63fb15ce1206d49f0e533f061a10fb804f1244f91e97e16.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Chinese domestic or intrusive local root CA"
+  },
+  {
+    "id": "cn-local-ca-cfca-480083cf",
+    "name": "CFCA",
+    "org": "CFCA",
+    "pem_file": "manual-certs/480083cf3fff1c9a8f502dcc7d2d2f74bf5f0ee279bb0d2098e6661e790903d2.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cfca-acs-ca-602ac25a",
+    "name": "CFCA ACS CA",
+    "org": "China Financial Certification Authority",
+    "pem_file": "manual-certs/602ac25ae09457ef83be0a7a0572f03c47522b40cf2887ae5112dcaa92315de7.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cfca-cs-ca-d9b74371",
+    "name": "CFCA CS CA",
+    "org": "CFCA CS CA",
+    "pem_file": "manual-certs/d9b74371966ad47a9b5944e8df1531161b8a53be425154ef9183d52186470419.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cfca-cs-test-ca-b2a4839d",
+    "name": "CFCA CS TEST CA",
+    "org": "CFCA TEST RSA CA",
+    "pem_file": "manual-certs/b2a4839ded37fc3a20dac0849973505beea86d63b6ae969214a39c7f60fd61d8.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cfca-operation-ca3-b53e8971",
+    "name": "CFCA Operation CA3",
+    "org": "CFCA Operation CA3",
+    "pem_file": "manual-certs/b53e8971b36c07d422f31e3b0e4a4260201ba689c230c79b33aa48b5b1250888.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cfca-rca-f2376233",
+    "name": "CFCA RCA",
+    "org": "CFCA RCA",
+    "pem_file": "manual-certs/f237623350fae3225181435a3ba360f2856aba580935c53063c1790e0b8cfb7e.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cfca-root-ca-bd1878f8",
+    "name": "CFCA Root CA",
+    "org": "CFCA Root CA",
+    "pem_file": "manual-certs/bd1878f85462e0078d89caef54a0ce377f02a3a6572ee5f78ada386542b2dfd8.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cfca-rsa-rca-31a08424",
+    "name": "CFCA RSA RCA",
+    "org": "CFCA RSA RCA",
+    "pem_file": "manual-certs/31a084241affc811affdca138ddb88695d48d8e80070cd4832147e675cb15685.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cwca-80faf30d",
+    "name": "CWCA",
+    "org": "CWCA",
+    "pem_file": "manual-certs/80faf30d1c8a58101baac40162a9c8b7bd77c5912d93b1e4b15f10a08b5b969f.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-cwca-b89eb33a",
+    "name": "CWCA",
+    "org": "CWCA",
+    "pem_file": "manual-certs/b89eb33ac7a918157f0c81271656174621791a33d3421ea75c812a0eda65765e.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-dongfang-etrust-ca-8fa90dbb",
+    "name": "DongFang eTrust CA",
+    "org": "DongFang eTrust CA",
+    "pem_file": "manual-certs/8fa90dbbdf190b910a42249a7a54f4c7b0490483d9765050c7421cd8444c3649.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-eid-microot-ff3baba2",
+    "name": "eID MICRoot",
+    "org": "GA",
+    "pem_file": "manual-certs/ff3baba2caa0967d525fd74fa1b71f73de0cf0d6bab74b2bbc518a39e198ec37.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-gdca-root-ca-b4174f1b",
+    "name": "GDCA Root CA",
+    "org": "GDCA Certificate Authority",
+    "pem_file": "manual-certs/b4174f1b3009a2e27a64479448c0b9e72e1f602476e871d4fbcf94ff8bf0cd77.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-gfa-ca-certificate-dae75f6b",
+    "name": "GFA CA CERTIFICATE",
+    "org": "MOFTEC",
+    "pem_file": "manual-certs/dae75f6bad6b4716cb861f7b7b3fe795da537530dc6118d6951ddbb8482a6b7b.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-giantrootca-0b8f08da",
+    "name": "GiantRootCA",
+    "org": "GiantRootCA",
+    "pem_file": "manual-certs/0b8f08dad05bd0b5573ae9be3236312d3d0b227a85f7a9e27e1e7cb8d6902558.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Chinese domestic or intrusive local root CA"
+  },
+  {
+    "id": "cn-local-ca-goagent-ca-f1615f9a",
+    "name": "GoAgent CA",
+    "org": "GoAgent",
+    "pem_file": "manual-certs/f1615f9a1c7d5305b963b9829b03ad466b66d9b907f001b0f3b06ac8a5cfb41c.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Chinese domestic or intrusive local root CA"
+  },
+  {
+    "id": "cn-local-ca-guangxi-root-ca-15d5046b",
+    "name": "Guangxi ROOT CA",
+    "org": "GXCA",
+    "pem_file": "manual-certs/15d5046be46bcff6d4cf6ac9de97dac3ee54f24076f7729aec104aca36c2d06e.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-hbca-0e55dff7",
+    "name": "HBCA",
+    "org": "HuiBei Digital Certificate Authority Center CO.LTD",
+    "pem_file": "manual-certs/0e55dff735197ffa74adec8b37cf219c23c4e057646b63c21acc853788874a1c.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-hbca-450bceda",
+    "name": "HBCA",
+    "org": "HuiBei Digital Certificate Authority Center CO.LTD",
+    "pem_file": "manual-certs/450bceda1ad4fe1cca0d917956fc8687e74607cb87117bb506287146eeb5c98a.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-hnca-558f466d",
+    "name": "HNCA",
+    "org": "HENAN CERTIFICATE AUTHORITY",
+    "pem_file": "manual-certs/558f466d6a374a0a581656f0cfcaa6f815c86b202db5f8153340243e1bb8c4f2.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-hnca-98373a2f",
+    "name": "HNCA",
+    "org": "HNCA",
+    "pem_file": "manual-certs/98373a2f5441f0f1fb67fb2b3e884f041cc4a8fc4fa884f70570304d878691b2.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-icbc-root-ca-197e8a5f",
+    "name": "ICBC Root CA",
+    "org": "Industrial and Commercial Bank of China",
+    "pem_file": "manual-certs/197e8a5f463ac2af53e55f52898490e42e5362fdc7318be7040e07157a512347.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-itruschina-class-2-root-ca-g3-7dd16c32",
+    "name": "iTrusChina Class 2 Root CA - G3",
+    "org": "iTrusChina",
+    "pem_file": "manual-certs/7dd16c32a554a6a77e842a879baaeb74ce0b25a8435a6acb0a4bd2e4b64cdc1f.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-itruschina-cn-root-ca-1-676d3d93",
+    "name": "iTruschina CN Root CA-1",
+    "org": "iTruschina Co., Ltd.",
+    "pem_file": "manual-certs/676d3d939e016061e574dfecd9e268bc4a5265b8359dca77bc67217945030bda.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-itruschina-cn-root-ca-2-72802609",
+    "name": "iTruschina CN Root CA-2",
+    "org": "iTruschina Co., Ltd.",
+    "pem_file": "manual-certs/72802609dda859e98a60449c6a42236751de5a0726ee37068d99732631d66b81.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-itruschina-cn-root-ca-3-d450ecb6",
+    "name": "iTruschina CN Root CA-3",
+    "org": "iTruschina Co., Ltd.",
+    "pem_file": "manual-certs/d450ecb6a5349a866b7a9be368ee7baa2d44b653cd87e3387c72732ced17dc14.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-itruschina-co-ltd-2b436319",
+    "name": "iTruschina Co., Ltd.",
+    "org": "iTruschina Co., Ltd.",
+    "pem_file": "manual-certs/2b4363193ee2a0d2c4c941e838b97bc8606b11651716b1e9410d6e19ddbfa876.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-itruschina-co-ltd-7b3c7b81",
+    "name": "iTruschina Co., Ltd.",
+    "org": "iTruschina Co., Ltd.",
+    "pem_file": "manual-certs/7b3c7b81cd0f8ea7653a9edcb72f6776da2acac181b19ac06c0b68191799a3d5.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-itruschina-co-ltd-b900c68b",
+    "name": "iTruschina Co., Ltd.",
+    "org": "iTruschina Co., Ltd.",
+    "pem_file": "manual-certs/b900c68b786af12b1358e67717cad22d1251ae926ffec9cd411ca414179b57c3.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-jgzxca-f6257ca6",
+    "name": "JGZXCA",
+    "org": "SARFT",
+    "pem_file": "manual-certs/f6257ca632035c6f7531478afcf4b03f822ded6440b3ca1d67a478f4bbe03880.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Chinese domestic or intrusive local root CA"
+  },
+  {
+    "id": "cn-local-ca-jsca-root-6c76f689",
+    "name": "JSCA_ROOT",
+    "org": "江苏省电子商务证书认证中心有限责任公司",
+    "pem_file": "manual-certs/6c76f689b0e964d4b546bbe12e255b381605e378dd294be9daddc99c717f6513.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-jsca-root-f0e0f3a0",
+    "name": "JSCA_ROOT",
+    "org": "江苏省电子商务证书认证中心有限责任公司",
+    "pem_file": "manual-certs/f0e0f3a043fa1e5127a5ee16fb7c08c2bbb7cf666b7d8215db6310f5de3db29a.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-jxca-647ec5e6",
+    "name": "JXCA",
+    "org": "JiangXi Information Center",
+    "pem_file": "manual-certs/647ec5e66a539b8699237a05d0af7ffb968a44976653322f1f350b7aad278f8f.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-lnca-2f102b9f",
+    "name": "LNCA",
+    "org": "Liaoning Digital Certificate Authority Management Co.Ltd",
+    "pem_file": "manual-certs/2f102b9f3b49af9930d1f3165f943c343f7b0abbd387affad65a2506b278d042.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-mmpaymchca-7aa380bd",
+    "name": "MmpaymchCA",
+    "org": "Tencent",
+    "pem_file": "manual-certs/7aa380bd1de1427b7868cdfa58ab4fd565dc8233a3026e4c573e4904ed4d40bf.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-netca-root-classa-f5ae1c44",
+    "name": "NETCA Root ClassA",
+    "org": "NETCA Certificate Authority",
+    "pem_file": "manual-certs/f5ae1c44a11e8256e0047309d617534df000d97f2f596e458d614d9f7c715347.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-peihua-ca-bdd1044a",
+    "name": "peihua-CA",
+    "org": "peihua-CA",
+    "pem_file": "manual-certs/bdd1044a78e83fc9f2349929b6ba5598b39c286901fd6b22c19ddc446c659bd8.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-root-certificate-for-gfa-trust-network-2386f5cd",
+    "name": "ROOT CERTIFICATE FOR GFA TRUST NETWORK",
+    "org": "CIECC",
+    "pem_file": "manual-certs/2386f5cd3ee111fd558b94e561f826838ac970c161649ce79bc5bababdef0094.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-root-certificate-for-gfa-trust-network-c62caa04",
+    "name": "ROOT CERTIFICATE FOR GFA TRUST NETWORK",
+    "org": "CIECC",
+    "pem_file": "manual-certs/c62caa0499d5a8071b7bd9455b791c02bd8a943dbe569bcfe1e63d8e3098fa8a.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-rootca-6c4b496e",
+    "name": "ROOTCA",
+    "org": "OSCCA",
+    "pem_file": "manual-certs/6c4b496ed9c61459504eba73c67fd0cfcefb22b53be897648ce74efbc5ced93f.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-shanxi-digital-certificate-authority-7e507455",
+    "name": "ShanXi Digital Certificate Authority",
+    "org": "ShanXi Digital Certificate Authority",
+    "pem_file": "manual-certs/7e5074554cfd1367233d84a1b3eb4c230bbb17b5e1fe0336abd910437dca83e0.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-srca-45e97653",
+    "name": "SRCA",
+    "org": "Sinorail Certification Authority",
+    "pem_file": "manual-certs/45e976538f20f502f1be0a5c6ad569d141164a5071e3bdd0dc1208189c21a7e0.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Chinese domestic or intrusive local root CA"
+  },
+  {
+    "id": "cn-local-ca-szca-0e97529b",
+    "name": "SZCA",
+    "org": "ShenZhen Certificate Authority",
+    "pem_file": "manual-certs/0e97529ba687170d6b93c21af8921a10954215b4334a8990c2d20d9e9ddf2081.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-szca-b6bed306",
+    "name": "SZCA",
+    "org": "Shenzhen Certificate Authority",
+    "pem_file": "manual-certs/b6bed30624832c13c1e0314290cb40001c7a8ebc538eae71e88e40ba371a06a8.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-tenpay-com-root-ca-fdd4d850",
+    "name": "Tenpay.com Root CA",
+    "org": "tenpay.com",
+    "pem_file": "manual-certs/fdd4d850af990a7cd791f58c4513a20454b1273938359a85592c6c2bb1374258.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-tianjinroot-00d532cd",
+    "name": "TianJinROOT",
+    "org": "天津市电子认证中心",
+    "pem_file": "manual-certs/00d532cd6a43d307f110cb8587fec83ee2448b65a0a363dad963e379b029d53b.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-utrust-root-ca-bd2cfd66",
+    "name": "UTrust Root CA",
+    "org": "BJCA",
+    "pem_file": "manual-certs/bd2cfd66c597dcb0a78ca576898267f604c92506b12445c5080d704f1aa020c9.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-xjcaroot-7b39d6d8",
+    "name": "xjcaRoot",
+    "org": "xjca",
+    "pem_file": "manual-certs/7b39d6d82200b7fc0468766a3f0ab23ccbf31d7a6869409e46f88f815ad11434.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-zjroot-1da67d88",
+    "name": "ZJRoot",
+    "org": "浙江省数字认证中心",
+    "pem_file": "manual-certs/1da67d88640855c6aa72a7a65dc5e97989974001784ec050907ee8edb7da13bf.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-local-ca-zjroot-615505b0",
+    "name": "ZJRoot",
+    "org": "浙江省数字认证中心",
+    "pem_file": "manual-certs/615505b0832daf372b912be13180404d018920d2135320f93ae3cf939dca4a6a.pem",
+    "region": "cn",
+    "category": "local_ca",
+    "severity": "medium",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts (Organization)",
+    "notes": "Chinese domestic/provincial/enterprise local root CA"
+  },
+  {
+    "id": "cn-root-ca-certification-authority-of-wosign-d28fca7b",
+    "name": "Certification Authority of WoSign",
+    "org": "WoSign eCommerce Services Limited",
+    "pem_file": "manual-certs/d28fca7bc0568b440dd6ef5e1bc3d3f21e8cf8944ddf3114f927fe4155dd8905.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-cfca-gt-ca-0771920c",
+    "name": "CFCA GT CA",
+    "org": "CFCA GT CA",
+    "pem_file": "manual-certs/0771920c8cb874d5c5a4dc0d6a51a2d495d38c4de2cd5b83d2a06faa051935f6.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-cfca-gt-ca-df945dea",
+    "name": "CFCA GT CA",
+    "org": "China Financial Certification Authority",
+    "pem_file": "manual-certs/df945dea9f1dd5284d5bc09cf2751b1b130807a0a5957deb030f6e5ba7940866.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-cfca-identity-ca-ffb85c26",
+    "name": "CFCA Identity CA",
+    "org": "China Financial Certification Authority",
+    "pem_file": "manual-certs/ffb85c26308a961351249ea641f659d49f639e91daed9c92d046ccdcecc93d2f.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-gdca-root-ca1-835239a0",
+    "name": "GDCA ROOT CA1",
+    "org": "Global Digital Cybersecurity Authority Co., Ltd.",
+    "pem_file": "manual-certs/835239a09ab8765a106698f43ef11bf888de7353cf7cdb0014168d718fd6bbf9.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-gdca-trustauth-e5-root-ea152fd1",
+    "name": "GDCA TrustAUTH E5 ROOT",
+    "org": "Global Digital Cybersecurity Authority Co., Ltd.",
+    "pem_file": "manual-certs/ea152fd132de4f4e71930a9760517a81dacbbb5f1014d8bd7782ac0cc37e9431.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-gdca-trustauth-r2-root-b8db31ee",
+    "name": "GDCA TrustAUTH R2 ROOT",
+    "org": "GUANG DONG CERTIFICATE AUTHORITY CO.,LTD.",
+    "pem_file": "manual-certs/b8db31ee8ae57d3035c6744753a74433bc1f54cf3f1a0f98d5fa44c14f1ed831.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-r5-ca-71a1a38f",
+    "name": "数安时代 R5 根 CA",
+    "org": "Global Digital Cybersecurity Authority Co., Ltd.",
+    "pem_file": "manual-certs/71a1a38ff485137002dd5cd780b3873dde146723ee28080ecf3738c7c4feb1ae.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-startcom-certification-authority-cs-bf08ed04",
+    "name": "StartCom Certification Authority CS",
+    "org": "StartCom CA",
+    "pem_file": "manual-certs/bf08ed0447bdc26f9438a8079565c1e551559083938acbec98c20ddbcf63c155.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-startcom-certification-authority-ecc-cf6a0dd4",
+    "name": "StartCom Certification Authority ECC",
+    "org": "StartCom CA",
+    "pem_file": "manual-certs/cf6a0dd4517d0e7e07e9192c7132b13ea0327694b1158dbf946121e595818d3d.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-startcom-certification-authority-g3-9d1e2fd3",
+    "name": "StartCom Certification Authority G3",
+    "org": "StartCom CA",
+    "pem_file": "manual-certs/9d1e2fd34f91ec6f24fb3516fa854bce5afb2a6bb41fd151d362f10124cc171f.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-uca-extended-validation-root-2ce0d40f",
+    "name": "UCA Extended Validation Root",
+    "org": "UniTrust",
+    "pem_file": "manual-certs/2ce0d40f6dd2ab246340334da2a1e52dad6379f418f89e0fb77ac39a6fcbdd7b.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-uca-extended-validation-root-6aa253a6",
+    "name": "UCA Extended Validation Root",
+    "org": "UniTrust",
+    "pem_file": "manual-certs/6aa253a606aea83cf5228fb37008226473e8fd5cf12c4987282b59ed6239ed00.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-uca-global-root-a1f05ccb",
+    "name": "UCA Global Root",
+    "org": "UniTrust",
+    "pem_file": "manual-certs/a1f05ccb80c2d710ec7d479abdcbb879e58d7edb7149fe78a87884e3d0bad0f9.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-uca-root-93e65ec7",
+    "name": "UCA Root",
+    "org": "UniTrust",
+    "pem_file": "manual-certs/93e65ec762f055dc718a332582c41a04430d72e3cb87e8b897b67516f0d1aa39.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "cn-root-ca-uca-root-f55a4914",
+    "name": "UCA ROOT",
+    "org": "UnitedCA",
+    "pem_file": "manual-certs/f55a49147b9e89d8b6fd1bf18fdbb78d6a5de8911dcaf02d518a96dd68ce1781.pem",
+    "region": "cn",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Mainland China root or cross-signed/intermediate CA"
+  },
+  {
+    "id": "global-malicious-intermediate-ca-blue-coat-public-services-intermediate-ca-af7011c3",
+    "name": "Blue Coat Public Services Intermediate CA",
+    "org": "Blue Coat Systems, Inc.",
+    "pem_file": "manual-certs/af7011c3ef70a79626b143a7149996ff152f7562851d08c3aadcdee8299e572b.pem",
+    "region": "global_malicious",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-intermediate-ca-darkmatter-assured-ca-60f066dc",
+    "name": "DarkMatter Assured CA",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/60f066dc78a4e2e929a1c8ed102edb707df03181f82fdf50d53a52dac355c65b.pem",
+    "region": "global_malicious",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-intermediate-ca-darkmatter-assured-ca-d8888f4a",
+    "name": "DarkMatter Assured CA",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/d8888f4a84f74c974dffb573a1bf5bbbacd1713b905096f8eb015062bf396c4d.pem",
+    "region": "global_malicious",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-intermediate-ca-darkmatter-high-assurance-ca-3ae699d9",
+    "name": "DarkMatter High Assurance CA",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/3ae699d94e8febdacb86d4f90d40903333478e65e0655c432451197e33fa07f2.pem",
+    "region": "global_malicious",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-intermediate-ca-darkmatter-high-assurance-ca-e0a670f4",
+    "name": "DarkMatter High Assurance CA",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/e0a670f4f1057e9179e9db45e333ce37e3ee31c3499f1c584a587bd9a5f53640.pem",
+    "region": "global_malicious",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-intermediate-ca-darkmatter-secure-ca-a019811e",
+    "name": "DarkMatter Secure CA",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/a019811e4369ca4c62aaa80a1549613e60f6c5ced383af9d79df8f8f193f1dfe.pem",
+    "region": "global_malicious",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-intermediate-ca-darkmatter-secure-ca-a25a1954",
+    "name": "DarkMatter Secure CA",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/a25a19546819d048000ef9c6577c4bcd8d2155b1e4346a4599d6c8b79799d4a1.pem",
+    "region": "global_malicious",
+    "category": "intermediate_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-darkmatter-private-root-ca-g4-e42bfa80",
+    "name": "DarkMatter Private Root CA G4",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/e42bfa8013a41c4004c826514aa6498182700acc6b65cba2611da9c56ec125dc.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-darkmatter-root-ca-g3-4b3f646c",
+    "name": "DarkMatter Root CA G3",
+    "org": "DarkMatter L.L.C.",
+    "pem_file": "manual-certs/4b3f646cd878c2b0659a727e0eb8780e5010ecec03e2ef5e679880e265d486a3.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-darkmatter-root-ca-g3-e6872901",
+    "name": "DarkMatter Root CA G3",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/e68729013a50404dc1baf7127b3d3c98a8ff392b735d0b1140858d5b91c3be65.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-darkmatter-root-ca-g4-319a7f79",
+    "name": "DarkMatter Root CA G4",
+    "org": "DarkMatter L.L.C.",
+    "pem_file": "manual-certs/319a7f79258c33992b6ba277005ad3ea1802d899a99e42cd541750a4b4cc7ccd.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-darkmatter-root-ca-g4-515869a4",
+    "name": "DarkMatter Root CA G4",
+    "org": "DarkMatter LLC",
+    "pem_file": "manual-certs/515869a435d6d47d3eb8f38d6f9198ec83f2a56ad31cc1aede4f7b89da69e4bf.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-dsdtestprovider-0f912fd7",
+    "name": "DSDTestProvider",
+    "org": "DSDTestProvider",
+    "pem_file": "manual-certs/0f912fd7be760be25afbc56bdc09cd9e5dcc9c6f6a55a778aefcb6aa30e31554.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "Chromium BadSSL / Public Disclosure",
+    "notes": "Dell DSDTestProvider compromised pre-installed MITM root CA (private key leaked)"
+  },
+  {
+    "id": "global-malicious-root-ca-edellroot-ec30c9c3",
+    "name": "eDellRoot",
+    "org": "eDellRoot",
+    "pem_file": "manual-certs/ec30c9c3065a06bb07dc5b1c6b497f370c1ca65c0f30c08e042ba6bcecc78f2c.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "Chromium BadSSL / Public Disclosure",
+    "notes": "Dell eDellRoot compromised pre-installed MITM root CA (private key leaked)"
+  },
+  {
+    "id": "global-malicious-root-ca-qaznet-trust-network-00309c73",
+    "name": "Qaznet Trust Network",
+    "org": "Qaznet Trust Network",
+    "pem_file": "manual-certs/00309c736dd661da6f1eb24173aa849944c168a43a15bffd192eecfdb6f8dbd2.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-superfish-inc-b6fe9151",
+    "name": "Superfish, Inc.",
+    "org": "Superfish, Inc.",
+    "pem_file": "manual-certs/b6fe9151402bad1c06d7e66db67a26aa7356f2e6c644dbcf9f98968ff632e1b7.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-t-rktrust-elektronik-sertifika-hizmet-sa-lay-c-s-4404e33b",
+    "name": "TÜRKTRUST Elektronik Sertifika Hizmet Sağlayıcısı",
+    "org": "(c) 2005 TÜRKTRUST Bilgi İletişim ve Bilişim Güvenliği Hizmetleri A.Ş.",
+    "pem_file": "manual-certs/4404e33b5e140dcf998051fdfc8028c7c81615c5ee737b111b588233a9b535a0.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-t-rktrust-elektronik-sertifika-hizmet-sa-lay-c-s-49351b90",
+    "name": "TÜRKTRUST Elektronik Sertifika Hizmet Sağlayıcısı H5",
+    "org": "TÜRKTRUST Bilgi İletişim ve Bilişim Güvenliği Hizmetleri A.Ş.",
+    "pem_file": "manual-certs/49351b903444c185ccdc5c693d24d8555cb208d6a8141307699f4af063199d78.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-t-rktrust-elektronik-sertifika-hizmet-sa-lay-c-s-8de78655",
+    "name": "TÜRKTRUST Elektronik Sertifika Hizmet Sağlayıcısı H6",
+    "org": "TÜRKTRUST Bilgi İletişim ve Bilişim Güvenliği Hizmetleri A.Ş.",
+    "pem_file": "manual-certs/8de78655e1be7f7847800b93f694d21d368cc06e033e7fab04bb5eb99da6b700.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-t-rktrust-elektronik-sertifika-hizmet-sa-lay-c-s-978cd966",
+    "name": "TÜRKTRUST Elektronik Sertifika Hizmet Sağlayıcısı",
+    "org": "TÜRKTRUST Bilgi İletişim ve Bilişim Güvenliği Hizmetleri A.Ş. (c) Aralık 2007",
+    "pem_file": "manual-certs/978cd966f2faa07ba7aa9500d9c02e9d77f2cdada6ad6ba74af4b91c66593c50.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-t-rktrust-elektronik-sertifika-hizmet-sa-lay-c-s-c470cf54",
+    "name": "TÜRKTRUST Elektronik Sertifika Hizmet Sağlayıcısı",
+    "org": "TÜRKTRUST Bilgi İletişim ve Bilişim Güvenliği Hizmetleri A.Ş. (c) Kasım 2005",
+    "pem_file": "manual-certs/c470cf547e2302b977fb29dd71a89a7b6c1f60777b0329f56017f328bf4f6be6.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-uae-global-root-ca-g3-0a9a4013",
+    "name": "UAE Global Root CA G3",
+    "org": "UAE Government",
+    "pem_file": "manual-certs/0a9a4013afc05650945cca63b92a6b265857cf403403dea52e0e68cc4e1bf574.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-uae-global-root-ca-g3-d2dbb1e6",
+    "name": "UAE Global Root CA G3",
+    "org": "UAE Government",
+    "pem_file": "manual-certs/d2dbb1e65de7fa8e13ef96b954c1e1fee4349626a822de814f11a17c133d808b.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-uae-global-root-ca-g4-0791529b",
+    "name": "UAE Global Root CA G4",
+    "org": "UAE Government",
+    "pem_file": "manual-certs/0791529bb8ded6d1cf7a48683275668f858b5a01101a335bc7722ae37b743f36.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "global-malicious-root-ca-uae-global-root-ca-g4-3e83a6c7",
+    "name": "UAE Global Root CA G4",
+    "org": "UAE Government",
+    "pem_file": "manual-certs/3e83a6c780b4c5b87538ad2e43a203708ff7ff29bedc7b20626bf7c009199c0a.pem",
+    "region": "global_malicious",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts / Public Disclosure",
+    "notes": "Historically documented malicious or MITM-abused CA"
+  },
+  {
+    "id": "hk-mo-code-signing-maxthon-asia-limited-d994f014",
+    "name": "Maxthon (Asia) Limited.",
+    "org": "Maxthon (Asia) Limited.",
+    "pem_file": "manual-certs/d994f0140f1ce22f3f1dc6323ceea7ecf41081959cdda93b78cf28bb6d16f836.pem",
+    "region": "hk_mo",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "hk-mo-code-signing-maxthon-asia-limited-da1317cc",
+    "name": "Maxthon (Asia) Limited.",
+    "org": "Maxthon (Asia) Limited.",
+    "pem_file": "manual-certs/da1317cc3bb8ea8d207209f005e0f69bc27ff86fd6f1fa81f6efb1d5a8e8a2bf.pem",
+    "region": "hk_mo",
+    "category": "code_signing",
+    "severity": "high",
+    "platforms": [
+      "windows"
+    ],
+    "source": "RevokeChinaCerts (CodeSigning)",
+    "notes": "Windows Authenticode code-signing certificate (intrusive)",
+    "tier": "intrusive"
+  },
+  {
+    "id": "hk-mo-root-ca-esigntrust-root-certification-authority-g03-0e30d04a",
+    "name": "eSignTrust Root Certification Authority (G03)",
+    "org": "Macao Post and Telecommunications Bureau",
+    "pem_file": "manual-certs/0e30d04a94dcc423e26fdc4c24afcf4923bd80d83b661b06a2f5856361560407.pem",
+    "region": "hk_mo",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Hong Kong / Macao CA"
+  },
+  {
+    "id": "hk-mo-root-ca-hongkong-post-root-ca-1-f9e67d33",
+    "name": "Hongkong Post Root CA 1",
+    "org": "Hongkong Post",
+    "pem_file": "manual-certs/f9e67d336c51002ac054c632022d66dda2e7e3fff10ad061ed31d8bbb410cfb2.pem",
+    "region": "hk_mo",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Hong Kong / Macao CA"
+  },
+  {
+    "id": "hk-mo-root-ca-hongkong-post-root-ca-2-3945e08a",
+    "name": "Hongkong Post Root CA 2",
+    "org": "Hongkong Post",
+    "pem_file": "manual-certs/3945e08a8d4a0554b7605a7b355b10188e3ef842c76a805c54e3657c4d041aaa.pem",
+    "region": "hk_mo",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Hong Kong / Macao CA"
+  },
+  {
+    "id": "hk-mo-root-ca-hongkong-post-root-ca-bcdd8df4",
+    "name": "Hongkong Post Root CA",
+    "org": "Hongkong Post",
+    "pem_file": "manual-certs/bcdd8df4276366d7ff4b688dc81500d8e98252c049c8ff1e8c82f2baec9d5c16.pem",
+    "region": "hk_mo",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Hong Kong / Macao CA"
+  },
+  {
+    "id": "hk-mo-root-ca-macao-post-esigntrust-root-certification-authori-6ea1db67",
+    "name": "Macao Post eSignTrust Root Certification Authority (G02)",
+    "org": "Macao Post",
+    "pem_file": "manual-certs/6ea1db6719d6041a06fc0898e5b3cf349a8fa8ecee85edb005965628f617f7c8.pem",
+    "region": "hk_mo",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Hong Kong / Macao CA"
+  },
+  {
+    "id": "hk-mo-root-ca-macao-post-esigntrust-root-certification-authori-b8bbe523",
+    "name": "Macao Post eSignTrust Root Certification Authority",
+    "org": "Macao Post",
+    "pem_file": "manual-certs/b8bbe523bfca3b11d50f73f7f10b3ec8ec958aa1dc86f66d9541907ff1a110ef.pem",
+    "region": "hk_mo",
+    "category": "root_ca",
+    "severity": "high",
+    "platforms": [
+      "all"
+    ],
+    "source": "RevokeChinaCerts",
+    "notes": "Non-CCADB Hong Kong / Macao CA"
+  }
+]
