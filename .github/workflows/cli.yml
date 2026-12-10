@@ -453,6 +453,6 @@ jobs:
           fi
 
           # 8. Verify logical restore brings back original CT,, trust cleanly.
-          "$CLI" restore --scope user --target browser-firefox
+          "$CLI" restore --scope user
           certutil -V -u V -d "sql:$PROFILE" -n "CI-Leaf"
           echo "Real Firefox process & Mozilla NSS distrust enforcement verified end-to-end!"
