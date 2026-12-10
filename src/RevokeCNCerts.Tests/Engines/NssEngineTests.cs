@@ -194,6 +194,75 @@ public sealed class NssEngineTests : IDisposable {
 		Assert.False(File.Exists(shmPath));
 	}
 
+	[Fact]
+	public void RealMozillaNssCertutilValidatesSignedDistrustAndRejectsLeaf() {
+		var requireRealNss = string.Equals(
+			Environment.GetEnvironmentVariable("REVOKECNCERTS_REQUIRE_REAL_NSS"),
+			"1",
+			StringComparison.Ordinal);
+
+		if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/certutil")) {
+			if (requireRealNss) {
+				Assert.Fail("REVOKECNCERTS_REQUIRE_REAL_NSS=1 was set, but /usr/bin/certutil (libnss3-tools) is unavailable.");
+			}
+
+			return;
+		}
+
+		var profileDir = Path.Combine(_tempRoot, "real-nss-certutil");
+		Directory.CreateDirectory(profileDir);
+		var dbSpec = $"sql:{profileDir}";
+
+		// Initialize a real Mozilla NSS SQLite profile (cert9.db + key4.db).
+		var proc = RevokeCNCerts.Engines.Process.ProcessRunner.Instance;
+		var init = proc.Run("/usr/bin/certutil", ["-N", "--empty-password", "-d", dbSpec]);
+		Assert.True(init.ExitCode == 0, $"certutil -N failed: {init.StdErr}");
+
+		using var rootKey = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+		var rootCa = EphemeralCertFactory.CreateRootCa("CN=Real NSS Test CN Root, O=CFCA, C=CN", keyOverride: rootKey);
+		var leaf = EphemeralCertFactory.CreateSignedTlsServerLeaf("CN=127.0.0.1", rootCa.Certificate);
+		var rootPemPath = Path.Combine(_tempRoot, "nss-root.pem");
+		var leafPemPath = Path.Combine(_tempRoot, "nss-leaf.pem");
+		File.WriteAllText(rootPemPath, rootCa.Pem);
+		File.WriteAllText(leafPemPath, leaf.Pem);
+
+		// Import test root as trusted (CT,,) and leaf, then prove real NSS trusts the leaf before apply.
+		var addRoot = proc.Run("/usr/bin/certutil", ["-A", "-n", "TestCNRoot", "-t", "CT,,", "-i", rootPemPath, "-d", dbSpec]);
+		Assert.True(addRoot.ExitCode == 0, $"certutil -A root failed: {addRoot.StdErr}");
+		var addLeaf = proc.Run("/usr/bin/certutil", ["-A", "-n", "TestLeaf", "-t", ",,", "-i", leafPemPath, "-d", dbSpec]);
+		Assert.True(addLeaf.ExitCode == 0, $"certutil -A leaf failed: {addLeaf.StdErr}");
+
+		var verifyBefore = proc.Run("/usr/bin/certutil", ["-V", "-u", "V", "-d", dbSpec, "-n", "TestLeaf"]);
+		Assert.True(verifyBefore.ExitCode == 0, $"Expected leaf to be trusted before apply: {verifyBefore.StdOut} {verifyBefore.StdErr}");
+
+		// Apply distrust via NssEngine (writes CKO_NSS_TRUST + key4.db PBMAC1 HMAC signatures).
+		var loadedRoot = new LoadedCertEntry(
+			EphemeralCertFactory.CreateEntry("nss-cn-root", "Real NSS Test CN Root", "CFCA", rootCa, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High),
+			X509CertificateHelper.FromX509Certificate2(rootCa.Certificate));
+		var engine = new NssEngine(new FakeLockChecker(false), NoOpFileOwnershipRestorer.Instance);
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+		var baselineDir = Path.Combine(_tempRoot, "base-real-nss");
+
+		var outcome = engine.ApplyDistrust(profileDir, [loadedRoot], [], backup, baselineDir, "browser-firefox", isUserScope: true);
+		Assert.Single(outcome.AddedSha256);
+
+		// Real Mozilla NSS certutil must verify our PBMAC1 HMAC signature and display explicit distrust (p,p,p).
+		var listAfter = proc.Run("/usr/bin/certutil", ["-L", "-d", dbSpec]);
+		Assert.True(listAfter.ExitCode == 0, $"certutil -L failed: {listAfter.StdErr}");
+		Assert.Contains("p,p,p", listAfter.StdOut, StringComparison.Ordinal);
+
+		// Real Mozilla NSS certutil must now REJECT the leaf certificate.
+		var verifyAfter = proc.Run("/usr/bin/certutil", ["-V", "-u", "V", "-d", dbSpec, "-n", "TestLeaf"]);
+		Assert.False(verifyAfter.ExitCode == 0, $"Expected real NSS to reject leaf after distrust, but got: {verifyAfter.StdOut}");
+
+		// Logical restore must bring back original CT,, trust so leaf verifies again.
+		var owned = new AdapterLedgerEntry("browser-firefox", profileDir, outcome.AddedSha256, outcome.ArchivedCerts, TargetScope.User);
+		engine.Restore(profileDir, owned, backup, baselineDir, rawBaseline: false, force: false, isUserScope: true);
+
+		var verifyRestored = proc.Run("/usr/bin/certutil", ["-V", "-u", "V", "-d", dbSpec, "-n", "TestLeaf"]);
+		Assert.True(verifyRestored.ExitCode == 0, $"Expected leaf trust to be restored after logical restore: {verifyRestored.StdOut} {verifyRestored.StdErr}");
+	}
+
 	private string CreateSyntheticProfile(string name, string primaryPassword) {
 		var dir = Path.Combine(_tempRoot, name);
 		Directory.CreateDirectory(dir);

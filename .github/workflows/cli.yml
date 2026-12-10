@@ -79,7 +79,16 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
+      - name: Install Mozilla NSS Tools (Linux x64)
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libnss3-tools
+
       - name: Run Unit & Integration Tests
+        env:
+          REVOKECNCERTS_REQUIRE_REAL_NSS: ${{ matrix.rid == 'linux-x64' && '1' || '0' }}
         run: dotnet test --project src/RevokeCNCerts.Tests/RevokeCNCerts.Tests.csproj -c Release
 
   pack-cli:
@@ -277,3 +286,173 @@ jobs:
             exit 1
           fi
           echo "Verified native revokecncerts ($TARGET_RID) successfully!"
+
+      - name: Verify Real Firefox Process & Mozilla NSS Distrust Enforcement (Linux x64)
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libnss3-tools libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1
+
+          WORK="$(pwd)/ci-firefox-e2e"
+          rm -rf "$WORK"
+          mkdir -p "$WORK"
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then
+              kill "$SERVER_PID" 2>/dev/null || true
+            fi
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          # Ensure a non-snap standalone Mozilla Firefox binary so custom HOME/--profile is never blocked by snap AppArmor.
+          FIREFOX_BIN=""
+          if command -v firefox >/dev/null 2>&1 && [[ "$(readlink -f "$(command -v firefox)")" != *snap* ]]; then
+            FIREFOX_BIN="$(command -v firefox)"
+          else
+            echo "Downloading standalone Mozilla Firefox ESR for unconfined headless E2E verification..."
+            curl -fsSL "https://download.mozilla.org/?product=firefox-esr-latest-ssl&os=linux64&lang=en-US" -o "$WORK/firefox.tar.xz"
+            tar -xf "$WORK/firefox.tar.xz" -C "$WORK"
+            FIREFOX_BIN="$WORK/firefox/firefox"
+          fi
+          "$FIREFOX_BIN" --version
+
+          # 1. Create isolated Firefox profile with real Mozilla certutil.
+          FAKE_HOME="$WORK/home"
+          PROFILE="$FAKE_HOME/.mozilla/firefox/ci.default-release"
+          mkdir -p "$PROFILE"
+          cat > "$FAKE_HOME/.mozilla/firefox/profiles.ini" <<'EOF'
+          [General]
+          StartWithLastProfile=1
+          Version=2
+
+          [Profile0]
+          Name=default-release
+          IsRelative=1
+          Path=ci.default-release
+          Default=1
+          EOF
+          cat > "$PROFILE/user.js" <<'EOF'
+          user_pref("security.enterprise_roots.enabled", false);
+          user_pref("network.captive-portal-service.enabled", false);
+          user_pref("browser.shell.checkDefaultBrowser", false);
+          user_pref("datareporting.policy.dataSubmissionEnabled", false);
+          EOF
+          certutil -N --empty-password -d "sql:$PROFILE"
+
+          # 2. Issue ephemeral CN Root CA + loopback leaf cert (SAN IP:127.0.0.1).
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+            -nodes -keyout "$WORK/root.key" -out "$WORK/root.pem" -days 30 \
+            -subj "/C=CN/O=CFCA/CN=CI Real Firefox CN Root" \
+            -addext "basicConstraints=critical,CA:TRUE" \
+            -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+
+          openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+            -nodes -keyout "$WORK/leaf.key" -out "$WORK/leaf.csr" \
+            -subj "/CN=127.0.0.1" 2>/dev/null
+          printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n' > "$WORK/leaf.ext"
+          openssl x509 -req -in "$WORK/leaf.csr" -CA "$WORK/root.pem" -CAkey "$WORK/root.key" -CAcreateserial \
+            -out "$WORK/leaf.pem" -days 30 -extfile "$WORK/leaf.ext" 2>/dev/null
+
+          # Trust the ephemeral CN root in the real Firefox profile first (positive control).
+          certutil -A -n "CI-CN-Root" -t "CT,," -i "$WORK/root.pem" -d "sql:$PROFILE"
+          certutil -A -n "CI-Leaf" -t ",," -i "$WORK/leaf.pem" -d "sql:$PROFILE"
+          certutil -V -u V -d "sql:$PROFILE" -n "CI-Leaf"
+
+          # 3. Start local loopback HTTPS server logging every completed TLS+HTTP request.
+          HIT_LOG="$WORK/hits.log"
+          PORT_FILE="$WORK/port.txt"
+          python3 - "$WORK/leaf.pem" "$WORK/leaf.key" "$HIT_LOG" "$PORT_FILE" <<'PY' &
+          import http.server, ssl, sys
+          cert, key, log_path, port_path = sys.argv[1:5]
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  with open(log_path, "a", encoding="utf-8") as f:
+                      f.write(self.path + "\n")
+                  self.send_response(200)
+                  self.send_header("Content-Type", "text/plain")
+                  self.end_headers()
+                  self.wfile.write(b"ok")
+              def log_message(self, *args):
+                  pass
+          class QuietTlsServer(http.server.ThreadingHTTPServer):
+              allow_reuse_address = True
+              def handle_error(self, request, client_address):
+                  exc = sys.exc_info()[1]
+                  print(f"TLS/HTTP client rejected or disconnected: {type(exc).__name__}: {exc}", flush=True)
+          srv = QuietTlsServer(("127.0.0.1", 0), Handler)
+          ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          ctx.load_cert_chain(certfile=cert, keyfile=key)
+          srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+          with open(port_path, "w", encoding="utf-8") as f:
+              f.write(str(srv.server_address[1]))
+          srv.serve_forever()
+          PY
+          SERVER_PID=$!
+
+          for _ in $(seq 1 30); do
+            [ -s "$PORT_FILE" ] && break
+            sleep 0.2
+          done
+          PORT="$(cat "$PORT_FILE")"
+          echo "Loopback HTTPS server listening on 127.0.0.1:$PORT"
+
+          export HOME="$FAKE_HOME"
+          export XDG_CONFIG_HOME="$FAKE_HOME/.config"
+          export XDG_DATA_HOME="$FAKE_HOME/.local/share"
+
+          # 4. Control run: real headless Firefox MUST trust the CA and reach /before.
+          touch "$HIT_LOG"
+          timeout 30 "$FIREFOX_BIN" --headless --no-remote --profile "$PROFILE" \
+            --screenshot "$WORK/before.png" "https://127.0.0.1:$PORT/before" || true
+          echo "=== Hits before apply ==="
+          cat "$HIT_LOG"
+          grep -qx "/before" "$HIT_LOG"
+
+          # 5. Build a signed catalog containing our ephemeral CN root and run real NativeAOT revokecncerts apply!
+          {
+            printf 'CA Owner,Certificate Name,Certificate Record Type,Revocation Status,PEM Info\n'
+            printf '"CFCA","CI Real Firefox CN Root","Root Certificate","Not Revoked","\x27'
+            cat "$WORK/root.pem"
+            printf '\x27"\n'
+          } > "$WORK/ccadb.csv"
+          dotnet tools/GenerateSigningKey.cs -- --private-out "$WORK/sign.key" --public-out "$WORK/sign.pub"
+          dotnet tools/BuildCatalog.cs -- \
+            --ccadb-csv "$WORK/ccadb.csv" \
+            --serial 1 \
+            --version 2026.12.10 \
+            --key-id ci-ff-1 \
+            --signing-key "$WORK/sign.key" \
+            --output "$WORK/cat"
+
+          CLI="./tool/revokecncerts"
+          "$CLI" apply --scope user --target browser-firefox --catalog "$WORK/cat" --yes
+          "$CLI" verify --scope user --target browser-firefox --catalog "$WORK/cat"
+
+          # 6. Verify real Mozilla NSS certutil accepts key4.db PBMAC1 HMAC signature (shows p,p,p) and rejects leaf!
+          echo "=== certutil -L after apply ==="
+          CERTUTIL_OUT="$(certutil -L -d "sql:$PROFILE")"
+          echo "$CERTUTIL_OUT"
+          echo "$CERTUTIL_OUT" | grep -q "p,p,p"
+
+          if certutil -V -u V -d "sql:$PROFILE" -n "CI-Leaf"; then
+            echo "ERROR: certutil unexpectedly trusted leaf after revokecncerts apply!"
+            exit 1
+          fi
+
+          # 7. Real Firefox process MUST reject TLS handshake and NEVER reach /after!
+          timeout 30 "$FIREFOX_BIN" --headless --no-remote --profile "$PROFILE" \
+            --screenshot "$WORK/after.png" "https://127.0.0.1:$PORT/after" || true
+          echo "=== Hits after apply ==="
+          cat "$HIT_LOG"
+          if grep -qx "/after" "$HIT_LOG"; then
+            echo "ERROR: Real Firefox process trusted the distrusted CA (CKR_SIGNATURE_INVALID or distrust ignored)!"
+            exit 1
+          fi
+
+          # 8. Verify logical restore brings back original CT,, trust cleanly.
+          "$CLI" restore --scope user --target browser-firefox
+          certutil -V -u V -d "sql:$PROFILE" -n "CI-Leaf"
+          echo "Real Firefox process & Mozilla NSS distrust enforcement verified end-to-end!"

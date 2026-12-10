@@ -67,6 +67,25 @@ internal static class EphemeralCertFactory {
 		return Wrap(cert);
 	}
 
+	public static GeneratedCert CreateSignedTlsServerLeaf(
+		string subjectName,
+		X509Certificate2 issuerCertWithPrivateKey,
+		DateTimeOffset? notBefore = null,
+		DateTimeOffset? notAfter = null) {
+		using var leafKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		var req = new CertificateRequest(subjectName, leafKey, HashAlgorithmName.SHA256);
+		req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+		req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+		req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
+
+		var serial = RandomNumberGenerator.GetBytes(16);
+		serial[0] &= 0x7F;
+		var start = notBefore ?? DateTimeOffset.UtcNow.AddDays(-10);
+		var end = notAfter ?? DateTimeOffset.UtcNow.AddYears(1);
+		var cert = req.Create(issuerCertWithPrivateKey, start, end, serial);
+		return Wrap(cert);
+	}
+
 	public static GeneratedCert CreateCodeSigningLeaf(
 		string subjectName,
 		DateTimeOffset? notBefore = null,
