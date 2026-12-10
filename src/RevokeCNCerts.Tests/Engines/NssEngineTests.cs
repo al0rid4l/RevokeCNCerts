@@ -249,7 +249,9 @@ public sealed class NssEngineTests : IDisposable {
 		// Real Mozilla NSS certutil must verify our PBMAC1 HMAC signature and display explicit distrust (p,p,p).
 		var listAfter = proc.Run("/usr/bin/certutil", ["-L", "-d", dbSpec]);
 		Assert.True(listAfter.ExitCode == 0, $"certutil -L failed: {listAfter.StdErr}");
-		Assert.Contains("p,p,p", listAfter.StdOut, StringComparison.Ordinal);
+		Assert.True(
+			listAfter.StdOut.Contains("p,p,p", StringComparison.Ordinal),
+			$"Expected 'p,p,p' in certutil -L output, actual:\n{listAfter.StdOut}\nstderr:\n{listAfter.StdErr}");
 
 		// Real Mozilla NSS certutil must now REJECT the leaf certificate.
 		var verifyAfter = proc.Run("/usr/bin/certutil", ["-V", "-u", "V", "-d", dbSpec, "-n", "TestLeaf"]);
@@ -261,6 +263,64 @@ public sealed class NssEngineTests : IDisposable {
 
 		var verifyRestored = proc.Run("/usr/bin/certutil", ["-V", "-u", "V", "-d", dbSpec, "-n", "TestLeaf"]);
 		Assert.True(verifyRestored.ExitCode == 0, $"Expected leaf trust to be restored after logical restore: {verifyRestored.StdOut} {verifyRestored.StdErr}");
+	}
+
+	[Fact]
+	public void PreExistingTrustWithNegativeSqliteObjectIdIsUpdatedAndRestoredCleanly() {
+		var profileDir = CreateSyntheticProfile("negative-id", primaryPassword: "");
+		var cert = EphemeralCertFactory.CreateRootCa("CN=Negative ID Local CA, C=CN");
+		var loaded = new LoadedCertEntry(
+			EphemeralCertFactory.CreateEntry("neg-ca", "Negative ID Local CA", "Corp", cert, CertRegion.Cn, CertCategory.LocalCa, CertSeverity.Medium),
+			X509CertificateHelper.FromX509Certificate2(cert.Certificate));
+
+		const long negativeCertId = -987654321L;
+		const long negativeTrustId = -123456789L;
+		var trustedCaBytes = new byte[] { 0xCE, 0x53, 0x43, 0x58 };
+		var unknownBytes = new byte[] { 0xCE, 0x53, 0x43, 0x5B };
+		var serialAsn1 = NssEngine.ExtractRawAsn1Serial(cert.RawDer, cert.Certificate.SerialNumberBytes.Span);
+
+		using (var conn = new SqliteConnection($"Data Source={Path.Combine(profileDir, "cert9.db")};Pooling=False")) {
+			conn.Open();
+			using var cmd = conn.CreateCommand();
+			cmd.CommandText = """
+				INSERT INTO nssPublic (id, a0, a11, a81, a82) VALUES ($cid, $ckoCert, $der, $issuer, $serial);
+				INSERT INTO nssPublic (id, a0, a81, a82, ace536358, ace536359, ace53635a, ace53635b, ace536360)
+				VALUES ($tid, $ckoTrust, $issuer, $serial, $trusted, $unknown, $unknown, $unknown, $stepUp);
+				""";
+			cmd.Parameters.AddWithValue("$cid", negativeCertId);
+			cmd.Parameters.AddWithValue("$tid", negativeTrustId);
+			cmd.Parameters.AddWithValue("$ckoCert", new byte[] { 0, 0, 0, 1 });
+			cmd.Parameters.AddWithValue("$ckoTrust", new byte[] { 0xCE, 0x53, 0x43, 0x53 });
+			cmd.Parameters.AddWithValue("$der", cert.RawDer);
+			cmd.Parameters.AddWithValue("$issuer", cert.Certificate.IssuerName.RawData);
+			cmd.Parameters.AddWithValue("$serial", serialAsn1);
+			cmd.Parameters.AddWithValue("$trusted", trustedCaBytes);
+			cmd.Parameters.AddWithValue("$unknown", unknownBytes);
+			cmd.Parameters.AddWithValue("$stepUp", new byte[] { 0 });
+			cmd.ExecuteNonQuery();
+		}
+
+		var engine = new NssEngine(new FakeLockChecker(false), NoOpFileOwnershipRestorer.Instance);
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+		var baselineDir = Path.Combine(_tempRoot, "base-neg");
+
+		var outcome = engine.ApplyDistrust(profileDir, [loaded], [], backup, baselineDir, "browser-firefox", isUserScope: true);
+		Assert.Single(outcome.AddedSha256);
+		Assert.Single(outcome.ArchivedCerts);
+		Assert.Contains(cert.Sha256, NssEngine.ReadDistrustedCerts(profileDir).DistrustedSha256);
+
+		var owned = new AdapterLedgerEntry("browser-firefox", profileDir, outcome.AddedSha256, outcome.ArchivedCerts, TargetScope.User);
+		engine.Restore(profileDir, owned, backup, baselineDir, rawBaseline: false, force: false, isUserScope: true);
+
+		Assert.DoesNotContain(cert.Sha256, NssEngine.ReadDistrustedCerts(profileDir).DistrustedSha256);
+		using (var conn = new SqliteConnection($"Data Source={Path.Combine(profileDir, "cert9.db")};Mode=ReadOnly;Pooling=False")) {
+			conn.Open();
+			using var trustCmd = conn.CreateCommand();
+			trustCmd.CommandText = "SELECT ace536358 FROM nssPublic WHERE id = $tid;";
+			trustCmd.Parameters.AddWithValue("$tid", negativeTrustId);
+			var restoredTrust = (byte[]?)trustCmd.ExecuteScalar();
+			Assert.Equal(trustedCaBytes, restoredTrust);
+		}
 	}
 
 	private string CreateSyntheticProfile(string name, string primaryPassword) {

@@ -327,7 +327,7 @@ public sealed class NssEngine(
 		var labelBytes = Encoding.UTF8.GetBytes(entry.Metadata.Name);
 
 		ArchivedCert? archived = null;
-		var existingCertId = FindObjectId(certConn, certTx, CkoCertBytes, issuerDer, serialAsn1);
+		var existingCertId = FindObjectRowId(certConn, certTx, CkoCertBytes, issuerDer, serialAsn1);
 		if (existingCertId is null) {
 			var certId = AllocateObjectId(usedIds, ref nextId);
 			using var insCert = certConn.CreateCommand();
@@ -354,11 +354,13 @@ public sealed class NssEngine(
 			archived = new ArchivedCert(AliasPreExistingCert, entry.Metadata.Sha256, string.Empty);
 		}
 
-		var existingTrustId = FindObjectId(certConn, certTx, CkoTrustBytes, issuerDer, serialAsn1);
-		uint trustId;
-		if (existingTrustId is not null) {
-			trustId = existingTrustId.Value;
-			var priorTrustSnapshot = SnapshotTrustRow(certConn, certTx, trustId);
+		var existingTrustRowId = FindTrustObjectRowId(certConn, certTx, issuerDer, serialAsn1, sha1Hash);
+		long trustRowId;
+		uint trustObjId;
+		if (existingTrustRowId is not null) {
+			trustRowId = existingTrustRowId.Value;
+			trustObjId = unchecked((uint)trustRowId);
+			var priorTrustSnapshot = SnapshotTrustRow(certConn, certTx, trustRowId);
 			if (priorTrustSnapshot is not null) {
 				archived = new ArchivedCert(AliasPreExistingTrust, entry.Metadata.Sha256, Convert.ToBase64String(priorTrustSnapshot));
 			}
@@ -375,18 +377,19 @@ public sealed class NssEngine(
 			updTrust.Parameters.AddWithValue("$stepUp", FalseByte);
 			updTrust.Parameters.AddWithValue("$sha1", sha1Hash);
 			updTrust.Parameters.AddWithValue("$md5", md5Hash);
-			updTrust.Parameters.AddWithValue("$id", (long)trustId);
+			updTrust.Parameters.AddWithValue("$id", trustRowId);
 			updTrust.ExecuteNonQuery();
 		}
 		else {
-			trustId = AllocateObjectId(usedIds, ref nextId);
+			trustObjId = AllocateObjectId(usedIds, ref nextId);
+			trustRowId = trustObjId;
 			using var insTrust = certConn.CreateCommand();
 			insTrust.Transaction = certTx;
 			insTrust.CommandText = """
 				INSERT INTO nssPublic (id, a0, a1, a2, a3, a81, a82, a170, ace536358, ace536359, ace53635a, ace53635b, ace536360, ace5363b4, ace5363b5)
 				VALUES ($id, $a0, $a1, $a2, $a3, $a81, $a82, $a170, $t, $t, $t, $t, $stepUp, $sha1, $md5);
 				""";
-			insTrust.Parameters.AddWithValue("$id", (long)trustId);
+			insTrust.Parameters.AddWithValue("$id", trustRowId);
 			insTrust.Parameters.AddWithValue("$a0", CkoTrustBytes);
 			insTrust.Parameters.AddWithValue("$a1", TrueByte);
 			insTrust.Parameters.AddWithValue("$a2", FalseByte);
@@ -405,7 +408,7 @@ public sealed class NssEngine(
 			keyConn,
 			keyTx,
 			globalSalt,
-			trustId,
+			trustObjId,
 			CktNotTrustedBytes,
 			CktNotTrustedBytes,
 			CktNotTrustedBytes,
@@ -461,7 +464,7 @@ public sealed class NssEngine(
 			&& TryDecodeTrustSnapshot(priorArchive.Base64Der, out origTrust);
 
 		foreach (var (issuer, serial, sha1, md5) in matchedCerts) {
-			var trustIds = new List<uint>();
+			var trustRowIds = new List<long>();
 			using (var findTrust = certConn.CreateCommand()) {
 				findTrust.Transaction = certTx;
 				findTrust.CommandText = "SELECT id FROM nssPublic WHERE a0 = $ckoTrust AND ((a81 = $issuer AND a82 = $serial) OR ace5363b4 = $sha1);";
@@ -471,11 +474,12 @@ public sealed class NssEngine(
 				findTrust.Parameters.AddWithValue("$sha1", sha1);
 				using var reader = findTrust.ExecuteReader();
 				while (reader.Read()) {
-					trustIds.Add(unchecked((uint)reader.GetInt64(0)));
+					trustRowIds.Add(reader.GetInt64(0));
 				}
 			}
 
-			foreach (var trustId in trustIds) {
+			foreach (var trustRowId in trustRowIds) {
+				var trustObjId = unchecked((uint)trustRowId);
 				if (restorePriorTrust) {
 					using var updTrust = certConn.CreateCommand();
 					updTrust.Transaction = certTx;
@@ -492,14 +496,14 @@ public sealed class NssEngine(
 					updTrust.Parameters.AddWithValue("$stepUp", origTrust.StepUp);
 					updTrust.Parameters.AddWithValue("$sha1", sha1);
 					updTrust.Parameters.AddWithValue("$md5", md5);
-					updTrust.Parameters.AddWithValue("$id", (long)trustId);
+					updTrust.Parameters.AddWithValue("$id", trustRowId);
 					updTrust.ExecuteNonQuery();
 
 					WriteTrustSignatures(
 						keyConn,
 						keyTx,
 						globalSalt,
-						trustId,
+						trustObjId,
 						origTrust.ServerAuth,
 						origTrust.Email,
 						origTrust.CodeSigning,
@@ -514,14 +518,14 @@ public sealed class NssEngine(
 				using (var delTrust = certConn.CreateCommand()) {
 					delTrust.Transaction = certTx;
 					delTrust.CommandText = "DELETE FROM nssPublic WHERE id = $id;";
-					delTrust.Parameters.AddWithValue("$id", (long)trustId);
+					delTrust.Parameters.AddWithValue("$id", trustRowId);
 					delTrust.ExecuteNonQuery();
 				}
 
 				using (var delSigs = keyConn.CreateCommand()) {
 					delSigs.Transaction = keyTx;
 					delSigs.CommandText = "DELETE FROM metaData WHERE id LIKE $prefix;";
-					delSigs.Parameters.AddWithValue("$prefix", $"sig_cert_{trustId:x8}_%");
+					delSigs.Parameters.AddWithValue("$prefix", $"sig_cert_{trustObjId:x8}_%");
 					delSigs.ExecuteNonQuery();
 				}
 			}
@@ -599,11 +603,11 @@ public sealed class NssEngine(
 		}
 	}
 
-	private static byte[]? SnapshotTrustRow(SqliteConnection certConn, SqliteTransaction certTx, uint trustId) {
+	private static byte[]? SnapshotTrustRow(SqliteConnection certConn, SqliteTransaction certTx, long trustRowId) {
 		using var cmd = certConn.CreateCommand();
 		cmd.Transaction = certTx;
 		cmd.CommandText = "SELECT ace536358, ace536359, ace53635a, ace53635b, ace536360 FROM nssPublic WHERE id = $id LIMIT 1;";
-		cmd.Parameters.AddWithValue("$id", (long)trustId);
+		cmd.Parameters.AddWithValue("$id", trustRowId);
 		using var reader = cmd.ExecuteReader();
 		if (!reader.Read()) {
 			return null;
@@ -672,7 +676,7 @@ public sealed class NssEngine(
 		return sigs;
 	}
 
-	private static uint? FindObjectId(
+	private static long? FindObjectRowId(
 		SqliteConnection conn,
 		SqliteTransaction tx,
 		byte[] ckoClass,
@@ -685,7 +689,24 @@ public sealed class NssEngine(
 		cmd.Parameters.AddWithValue("$a81", issuerDer);
 		cmd.Parameters.AddWithValue("$a82", serialAsn1);
 		var result = cmd.ExecuteScalar();
-		return result is null or DBNull ? null : unchecked((uint)Convert.ToInt64(result, CultureInfo.InvariantCulture));
+		return result is null or DBNull ? null : Convert.ToInt64(result, CultureInfo.InvariantCulture);
+	}
+
+	private static long? FindTrustObjectRowId(
+		SqliteConnection conn,
+		SqliteTransaction tx,
+		byte[] issuerDer,
+		byte[] serialAsn1,
+		byte[] sha1Hash) {
+		using var cmd = conn.CreateCommand();
+		cmd.Transaction = tx;
+		cmd.CommandText = "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR ace5363b4 = $sha1) LIMIT 1;";
+		cmd.Parameters.AddWithValue("$a0", CkoTrustBytes);
+		cmd.Parameters.AddWithValue("$a81", issuerDer);
+		cmd.Parameters.AddWithValue("$a82", serialAsn1);
+		cmd.Parameters.AddWithValue("$sha1", sha1Hash);
+		var result = cmd.ExecuteScalar();
+		return result is null or DBNull ? null : Convert.ToInt64(result, CultureInfo.InvariantCulture);
 	}
 
 	private static HashSet<uint> LoadUsedObjectIds(SqliteConnection conn, SqliteTransaction tx) {
