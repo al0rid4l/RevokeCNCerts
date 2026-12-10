@@ -375,7 +375,7 @@ internal sealed class CommandRunner(
 
 			stdOut.WriteLine($"Schedule [{status.Backend}]: installed={status.Installed} ({status.Details})");
 			return ExitCodes.Ok;
-		});
+		}, adapterErrorPrefix: "Schedule error");
 	}
 
 	public int RunExportNixos(ExportCommandOptions options) =>
@@ -520,25 +520,31 @@ internal sealed class CommandRunner(
 			return ExitCodes.Ok;
 		});
 
-	private int ExecuteCommand(Func<int> action, string catalogErrorPrefix = "Catalog error") {
+	private int ExecuteCommand(
+		Func<int> action,
+		string catalogErrorPrefix = "Catalog error",
+		string adapterErrorPrefix = "Operation error") {
 		try {
 			return action();
 		}
-		catch (Exception ex) when (TryMapCommandException(ex, catalogErrorPrefix, out var exitCode)) {
+		catch (Exception ex) when (TryMapCommandException(ex, catalogErrorPrefix, adapterErrorPrefix, out var exitCode)) {
 			return exitCode;
 		}
 	}
 
-	private async Task<int> ExecuteCommandAsync(Func<Task<int>> action, string catalogErrorPrefix = "Catalog integrity error") {
+	private async Task<int> ExecuteCommandAsync(
+		Func<Task<int>> action,
+		string catalogErrorPrefix = "Catalog integrity error",
+		string adapterErrorPrefix = "Operation error") {
 		try {
 			return await action().ConfigureAwait(false);
 		}
-		catch (Exception ex) when (TryMapCommandException(ex, catalogErrorPrefix, out var exitCode)) {
+		catch (Exception ex) when (TryMapCommandException(ex, catalogErrorPrefix, adapterErrorPrefix, out var exitCode)) {
 			return exitCode;
 		}
 	}
 
-	private bool TryMapCommandException(Exception ex, string catalogErrorPrefix, out int exitCode) {
+	private bool TryMapCommandException(Exception ex, string catalogErrorPrefix, string adapterErrorPrefix, out int exitCode) {
 		switch (ex) {
 			case ElevationRequiredException:
 				stdErr.WriteLine($"Elevation required: {ex.Message}");
@@ -554,7 +560,7 @@ internal sealed class CommandRunner(
 				exitCode = Fail($"{catalogErrorPrefix}: {ex.Message}");
 				return true;
 			case AdapterOperationException:
-				exitCode = Fail($"Schedule error: {ex.Message}");
+				exitCode = Fail($"{adapterErrorPrefix}: {ex.Message}");
 				return true;
 			case RestFetchException:
 				exitCode = Fail($"HTTP client error during db update: {ex.Message}");

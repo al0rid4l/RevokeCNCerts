@@ -947,8 +947,14 @@ public sealed class NssEngine(
 			Pooling = false
 		}.ToString();
 		var conn = new SqliteConnection(connStr);
-		conn.Open();
-		return conn;
+		try {
+			conn.Open();
+			return conn;
+		}
+		catch {
+			conn.Dispose();
+			throw;
+		}
 	}
 
 	private static SqliteCommand CreateCommand(SqliteConnection conn, SqliteTransaction? tx, string sql) {
