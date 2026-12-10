@@ -34,100 +34,34 @@ public sealed class FirefoxAdapter(
 		return instances;
 	}
 
-	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) {
-		var tlsDesired = FilterTlsEntries(desired);
-		var profileDir = instance.Location ?? instance.InstanceId;
-		var state = NssEngine.ReadDistrustedCerts(profileDir);
-
-		if (state.KeyStatus == NssKeyStatus.PrimaryPasswordLocked) {
-			return new TargetPlan(
-				instance,
-				[],
-				[],
-				[],
-				[.. tlsDesired.Select(static x => x.Metadata.Sha256)],
-				Notes: "PrimaryPasswordLocked: profile skipped because a Primary Password is set.");
-		}
-
-		if (state.KeyStatus != NssKeyStatus.Unlocked) {
-			return new TargetPlan(
-				instance,
-				[],
-				[],
-				[],
-				[.. tlsDesired.Select(static x => x.Metadata.Sha256)],
-				Notes: state.Reason);
-		}
-
-		return TrustStoreFilter.ComputeDelta(state.DistrustedSha256, tlsDesired, [], owned, instance);
-	}
+	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) =>
+		NssAdapterOperations.Plan(
+			instance,
+			desired,
+			owned,
+			primaryPasswordPlanNote: "PrimaryPasswordLocked: profile skipped because a Primary Password is set.");
 
 	public ApplyResult Apply(
 		TargetPlan plan,
 		IReadOnlyDictionary<string, LoadedCertEntry> entriesBySha256,
 		BaselineBackupManager baselineBackup,
 		string baselineDir,
-		AdapterLedgerEntry owned) {
-		var profileDir = plan.Instance.Location ?? plan.Instance.InstanceId;
-		var state = NssEngine.ReadDistrustedCerts(profileDir);
-		if (state.KeyStatus == NssKeyStatus.PrimaryPasswordLocked) {
-			return new ApplyResult(plan.Instance, true, [], [], [], Notes: "Skipped: PrimaryPasswordLocked");
-		}
+		AdapterLedgerEntry owned) =>
+		NssAdapterOperations.Apply(
+			nssEngine,
+			Id,
+			plan,
+			entriesBySha256,
+			baselineBackup,
+			baselineDir,
+			owned,
+			missingOrCorruptMessage: "NSS profile is missing or corrupt.");
 
-		if (state.KeyStatus != NssKeyStatus.Unlocked) {
-			return new ApplyResult(plan.Instance, false, [], [], [], ErrorMessage: state.Reason ?? "NSS profile is missing or corrupt.");
-		}
-
-		var toAdd = new List<LoadedCertEntry>(plan.ToAddSha256.Count);
-		foreach (var sha in plan.ToAddSha256) {
-			if (entriesBySha256.TryGetValue(sha, out var entry) && entry.Metadata.Category != CertCategory.CodeSigning) {
-				toAdd.Add(entry);
-			}
-		}
-
-		var outcome = nssEngine.ApplyDistrust(profileDir, toAdd, plan.ToRemoveSha256, baselineBackup, baselineDir, Id, isUserScope: true, owned.ArchivedCerts);
-		return new ApplyResult(plan.Instance, true, outcome.AddedSha256, plan.ToRemoveSha256, outcome.ArchivedCerts);
-	}
-
-	public VerifyResult Verify(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired) {
-		var tlsDesired = FilterTlsEntries(desired);
-		var profileDir = instance.Location ?? instance.InstanceId;
-		var state = NssEngine.ReadDistrustedCerts(profileDir);
-
-		if (state.KeyStatus == NssKeyStatus.PrimaryPasswordLocked) {
-			return new VerifyResult(
-				instance,
-				VerifyStatus.Unsupported,
-				[],
-				[],
-				[.. tlsDesired.Select(static x => x.Metadata.Sha256)],
-				Reason: "PrimaryPasswordLocked: unlock or remove Firefox Primary Password to manage distrust rules.");
-		}
-
-		if (state.KeyStatus != NssKeyStatus.Unlocked) {
-			return new VerifyResult(
-				instance,
-				VerifyStatus.Unsupported,
-				[],
-				[],
-				[.. tlsDesired.Select(static x => x.Metadata.Sha256)],
-				Reason: state.Reason);
-		}
-
-		var covered = new List<string>();
-		var missing = new List<string>();
-		foreach (var item in tlsDesired) {
-			if (state.DistrustedSha256.Contains(item.Metadata.Sha256)) {
-				covered.Add(item.Metadata.Sha256);
-			}
-			else {
-				missing.Add(item.Metadata.Sha256);
-			}
-		}
-
-		var status = missing.Count > 0 ? VerifyStatus.Drifted : VerifyStatus.Protected;
-		return new VerifyResult(instance, status, covered, missing, []);
-	}
+	public VerifyResult Verify(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired) =>
+		NssAdapterOperations.Verify(
+			instance,
+			desired,
+			primaryPasswordVerifyReason: "PrimaryPasswordLocked: unlock or remove Firefox Primary Password to manage distrust rules.");
 
 	public void Restore(
 		TargetInstance instance,
@@ -135,11 +69,6 @@ public sealed class FirefoxAdapter(
 		BaselineBackupManager baselineBackup,
 		string baselineDir,
 		bool rawBaseline,
-		bool force) {
-		var profileDir = instance.Location ?? instance.InstanceId;
-		nssEngine.Restore(profileDir, owned, baselineBackup, baselineDir, rawBaseline, force, isUserScope: true);
-	}
-
-	private static List<LoadedCertEntry> FilterTlsEntries(IReadOnlyList<LoadedCertEntry> desired) =>
-		[.. desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning)];
+		bool force) =>
+		NssAdapterOperations.Restore(nssEngine, instance, owned, baselineBackup, baselineDir, rawBaseline, force);
 }
