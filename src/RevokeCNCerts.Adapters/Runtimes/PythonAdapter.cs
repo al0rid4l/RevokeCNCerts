@@ -1,5 +1,3 @@
-using System.Text;
-
 using RevokeCNCerts.Core.Catalog;
 using RevokeCNCerts.Core.Models;
 using RevokeCNCerts.Core.Orchestration;
@@ -41,31 +39,18 @@ public sealed class PythonAdapter(
 	}
 
 	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) {
-		var tlsDesired = desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).ToList();
+		var tlsDesired = RuntimeEnvAdapterHelper.FilterTlsEntries(desired);
 		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, tlsDesired);
 		var expectedBundle = instance.Location ?? bundleContext.GetBundlePath(instance.Scope);
 
 		var reqPath = envVarEngine.GetScopeValue(VarRequestsCaBundle, instance.Scope);
 		var pipPath = envVarEngine.GetScopeValue(VarPipCert, instance.Scope);
-		var envMatches = PathsMatch(reqPath, expectedBundle) && PathsMatch(pipPath, expectedBundle);
+		var envMatches = RuntimeEnvAdapterHelper.PathsMatch(reqPath, expectedBundle)
+			&& RuntimeEnvAdapterHelper.PathsMatch(pipPath, expectedBundle);
 
-		var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		if (envMatches) {
-			var probeSet = new HashSet<string>(applicable.Select(static x => x.Metadata.Sha256), StringComparer.OrdinalIgnoreCase);
-			foreach (var ownedSha in owned.OwnedSha256) {
-				probeSet.Add(ownedSha);
-			}
-
-			var inspection = CaBundleEngine.InspectBundle(expectedBundle, probeSet);
-			if (inspection.IsValid) {
-				var stillPresent = new HashSet<string>(inspection.PresentRevokedSha256, StringComparer.OrdinalIgnoreCase);
-				foreach (var sha in probeSet) {
-					if (!stillPresent.Contains(sha)) {
-						blocked.Add(sha);
-					}
-				}
-			}
-		}
+		var blocked = envMatches
+			? RuntimeEnvAdapterHelper.ProbeBundleBlockedSet(expectedBundle, applicable, owned)
+			: new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
 		var note = unsupported.Count > 0
 			? $"PositiveTrustOnly: sets {VarRequestsCaBundle} & {VarPipCert} -> '{expectedBundle}' (direct certifi.where()/uv/stdlib ssl require SSL_CERT_FILE); {unsupported.Count} non-root TLS entries unsupported."
@@ -92,8 +77,8 @@ public sealed class PythonAdapter(
 
 		var alreadyConfigured = plan.ToAddSha256.Count == 0
 			&& plan.ToRemoveSha256.Count == 0
-			&& PathsMatch(priorReq, bundlePath)
-			&& PathsMatch(priorPip, bundlePath)
+			&& RuntimeEnvAdapterHelper.PathsMatch(priorReq, bundlePath)
+			&& RuntimeEnvAdapterHelper.PathsMatch(priorPip, bundlePath)
 			&& CaBundleEngine.InspectBundle(bundlePath, new HashSet<string>(StringComparer.OrdinalIgnoreCase)).IsValid;
 
 		if (alreadyConfigured) {
@@ -101,23 +86,15 @@ public sealed class PythonAdapter(
 		}
 
 		var archived = new List<ArchivedCert>();
-		if (!string.IsNullOrWhiteSpace(priorReq) && !PathsMatch(priorReq, bundlePath) && !HasArchive(owned, ArchiveReqKey)) {
-			archived.Add(new ArchivedCert(ArchiveReqKey, ArchiveReqKey, Convert.ToBase64String(Encoding.UTF8.GetBytes(priorReq))));
+		if (!string.IsNullOrWhiteSpace(priorReq) && !RuntimeEnvAdapterHelper.PathsMatch(priorReq, bundlePath)) {
+			RuntimeEnvAdapterHelper.ArchiveTextIfAbsent(archived, owned, ArchiveReqKey, priorReq);
 		}
 
-		if (!string.IsNullOrWhiteSpace(priorPip) && !PathsMatch(priorPip, bundlePath) && !HasArchive(owned, ArchivePipKey)) {
-			archived.Add(new ArchivedCert(ArchivePipKey, ArchivePipKey, Convert.ToBase64String(Encoding.UTF8.GetBytes(priorPip))));
+		if (!string.IsNullOrWhiteSpace(priorPip) && !RuntimeEnvAdapterHelper.PathsMatch(priorPip, bundlePath)) {
+			RuntimeEnvAdapterHelper.ArchiveTextIfAbsent(archived, owned, ArchivePipKey, priorPip);
 		}
 
-		var desiredRevoked = new HashSet<string>(plan.AlreadySatisfiedSha256, StringComparer.OrdinalIgnoreCase);
-		foreach (var sha in plan.ToAddSha256) {
-			desiredRevoked.Add(sha);
-		}
-
-		foreach (var sha in plan.ToRemoveSha256) {
-			desiredRevoked.Remove(sha);
-		}
-
+		var desiredRevoked = RuntimeEnvAdapterHelper.BuildDesiredRevokedSet(plan);
 		var isUserScope = scope == TargetScope.User;
 		_ = caBundleEngine.BuildFilteredBundle(baseRoots, desiredRevoked, bundlePath, isUserScope);
 
@@ -128,7 +105,7 @@ public sealed class PythonAdapter(
 	}
 
 	public VerifyResult Verify(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired) {
-		var tlsDesired = desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).ToList();
+		var tlsDesired = RuntimeEnvAdapterHelper.FilterTlsEntries(desired);
 		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, tlsDesired);
 		var unsupportedShas = unsupported.Select(static u => u.Metadata.Sha256).ToList();
 
@@ -147,7 +124,7 @@ public sealed class PythonAdapter(
 
 		var desiredSet = new HashSet<string>(applicable.Select(static x => x.Metadata.Sha256), StringComparer.OrdinalIgnoreCase);
 		var reqInspection = CaBundleEngine.InspectBundle(reqPath, desiredSet);
-		var pipInspection = PathsMatch(reqPath, pipPath) ? reqInspection : CaBundleEngine.InspectBundle(pipPath, desiredSet);
+		var pipInspection = RuntimeEnvAdapterHelper.PathsMatch(reqPath, pipPath) ? reqInspection : CaBundleEngine.InspectBundle(pipPath, desiredSet);
 		if (!reqInspection.IsValid || !pipInspection.IsValid) {
 			return new VerifyResult(
 				instance,
@@ -199,56 +176,12 @@ public sealed class PythonAdapter(
 		var scope = owned.Scope ?? instance.Scope;
 		var bundlePath = instance.Location ?? bundleContext.GetBundlePath(scope);
 
-		var priorReq = TryReadArchiveText(owned, ArchiveReqKey);
-		if (!string.IsNullOrWhiteSpace(priorReq)) {
-			envVarEngine.SetManagedVar(VarRequestsCaBundle, priorReq, scope);
-		}
-		else {
-			envVarEngine.RemoveManagedVarIfMatching(VarRequestsCaBundle, bundlePath, scope);
-		}
-
-		var priorPip = TryReadArchiveText(owned, ArchivePipKey);
-		if (!string.IsNullOrWhiteSpace(priorPip)) {
-			envVarEngine.SetManagedVar(VarPipCert, priorPip, scope);
-		}
-		else {
-			envVarEngine.RemoveManagedVarIfMatching(VarPipCert, bundlePath, scope);
-		}
+		RuntimeEnvAdapterHelper.RestoreOrRemoveManagedVar(envVarEngine, owned, ArchiveReqKey, VarRequestsCaBundle, bundlePath, scope);
+		RuntimeEnvAdapterHelper.RestoreOrRemoveManagedVar(envVarEngine, owned, ArchivePipKey, VarPipCert, bundlePath, scope);
 
 		var sslCertFile = envVarEngine.GetScopeValue("SSL_CERT_FILE", scope);
-		if (!PathsMatch(sslCertFile, bundlePath) && File.Exists(bundlePath)) {
+		if (!RuntimeEnvAdapterHelper.PathsMatch(sslCertFile, bundlePath) && File.Exists(bundlePath)) {
 			File.Delete(bundlePath);
-		}
-	}
-
-	private static bool HasArchive(AdapterLedgerEntry owned, string key) =>
-		owned.ArchivedCerts.Any(a => string.Equals(a.Alias, key, StringComparison.Ordinal));
-
-	private static string? TryReadArchiveText(AdapterLedgerEntry owned, string key) {
-		var rec = owned.ArchivedCerts.FirstOrDefault(a => string.Equals(a.Alias, key, StringComparison.Ordinal));
-		if (rec is null || string.IsNullOrEmpty(rec.Base64Der)) {
-			return null;
-		}
-
-		try {
-			return Encoding.UTF8.GetString(Convert.FromBase64String(rec.Base64Der));
-		}
-		catch (FormatException) {
-			return null;
-		}
-	}
-
-	private static bool PathsMatch(string? a, string? b) {
-		if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) {
-			return false;
-		}
-
-		try {
-			var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-			return string.Equals(Path.GetFullPath(a.Trim().Trim('"')), Path.GetFullPath(b.Trim().Trim('"')), cmp);
-		}
-		catch (ArgumentException) {
-			return false;
 		}
 	}
 }

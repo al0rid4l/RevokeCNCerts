@@ -1,5 +1,3 @@
-using System.Text;
-
 using RevokeCNCerts.Core.Catalog;
 using RevokeCNCerts.Core.Models;
 using RevokeCNCerts.Core.Orchestration;
@@ -43,7 +41,7 @@ public sealed class NodeJsAdapter(
 	}
 
 	public TargetPlan Plan(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired, AdapterLedgerEntry owned) {
-		var tlsDesired = desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).ToList();
+		var tlsDesired = RuntimeEnvAdapterHelper.FilterTlsEntries(desired);
 		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, tlsDesired);
 		var expectedBundle = instance.Location ?? bundleContext.GetBundlePath(instance.Scope);
 
@@ -52,25 +50,11 @@ public sealed class NodeJsAdapter(
 		var hasConflict = HasConflictingCaFlags(nodeOpts);
 		var envReady = EnvVarEngine.ContainsToken(nodeOpts, FlagUseOpenSslCa)
 			&& !hasConflict
-			&& PathsMatch(sslFile, expectedBundle);
+			&& RuntimeEnvAdapterHelper.PathsMatch(sslFile, expectedBundle);
 
-		var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		if (envReady) {
-			var probeSet = new HashSet<string>(applicable.Select(static x => x.Metadata.Sha256), StringComparer.OrdinalIgnoreCase);
-			foreach (var ownedSha in owned.OwnedSha256) {
-				probeSet.Add(ownedSha);
-			}
-
-			var inspection = CaBundleEngine.InspectBundle(expectedBundle, probeSet);
-			if (inspection.IsValid) {
-				var stillPresent = new HashSet<string>(inspection.PresentRevokedSha256, StringComparer.OrdinalIgnoreCase);
-				foreach (var sha in probeSet) {
-					if (!stillPresent.Contains(sha)) {
-						blocked.Add(sha);
-					}
-				}
-			}
-		}
+		var blocked = envReady
+			? RuntimeEnvAdapterHelper.ProbeBundleBlockedSet(expectedBundle, applicable, owned)
+			: new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
 		var note = hasConflict
 			? $"Will replace conflicting '--use-system-ca'/'--use-bundled-ca' with '{FlagUseOpenSslCa}' (Node.js refuses to start if both are set) and set {VarSslCertFile}='{expectedBundle}'."
@@ -98,21 +82,14 @@ public sealed class NodeJsAdapter(
 			&& plan.ToRemoveSha256.Count == 0
 			&& !hasConflict
 			&& EnvVarEngine.ContainsToken(currentNodeOpts, FlagUseOpenSslCa)
-			&& PathsMatch(currentSslFile, bundlePath)
+			&& RuntimeEnvAdapterHelper.PathsMatch(currentSslFile, bundlePath)
 			&& CaBundleEngine.InspectBundle(bundlePath, new HashSet<string>(StringComparer.OrdinalIgnoreCase)).IsValid;
 
 		if (alreadyConfigured) {
 			return new ApplyResult(plan.Instance, true, [], [], []);
 		}
 
-		var desiredRevoked = new HashSet<string>(plan.AlreadySatisfiedSha256, StringComparer.OrdinalIgnoreCase);
-		foreach (var sha in plan.ToAddSha256) {
-			desiredRevoked.Add(sha);
-		}
-
-		foreach (var sha in plan.ToRemoveSha256) {
-			desiredRevoked.Remove(sha);
-		}
+		var desiredRevoked = RuntimeEnvAdapterHelper.BuildDesiredRevokedSet(plan);
 
 		var archived = new List<ArchivedCert>();
 		var removedConflictingFlags = new List<string>();
@@ -126,20 +103,12 @@ public sealed class NodeJsAdapter(
 			removedConflictingFlags.Add(FlagUseBundledCa);
 		}
 
-		if (removedConflictingFlags.Count > 0 && !HasArchive(owned, ArchiveRemovedFlagsKey)) {
-			archived.Add(new ArchivedCert(
-				ArchiveRemovedFlagsKey,
-				ArchiveRemovedFlagsKey,
-				Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join(' ', removedConflictingFlags)))));
+		if (removedConflictingFlags.Count > 0) {
+			RuntimeEnvAdapterHelper.ArchiveTextIfAbsent(archived, owned, ArchiveRemovedFlagsKey, string.Join(' ', removedConflictingFlags));
 		}
 
-		if (!string.IsNullOrWhiteSpace(currentSslFile)
-			&& !PathsMatch(currentSslFile, bundlePath)
-			&& !HasArchive(owned, ArchiveSslCertFileKey)) {
-			archived.Add(new ArchivedCert(
-				ArchiveSslCertFileKey,
-				ArchiveSslCertFileKey,
-				Convert.ToBase64String(Encoding.UTF8.GetBytes(currentSslFile))));
+		if (!string.IsNullOrWhiteSpace(currentSslFile) && !RuntimeEnvAdapterHelper.PathsMatch(currentSslFile, bundlePath)) {
+			RuntimeEnvAdapterHelper.ArchiveTextIfAbsent(archived, owned, ArchiveSslCertFileKey, currentSslFile);
 		}
 
 		var isUserScope = scope == TargetScope.User;
@@ -152,7 +121,7 @@ public sealed class NodeJsAdapter(
 	}
 
 	public VerifyResult Verify(TargetInstance instance, IReadOnlyList<LoadedCertEntry> desired) {
-		var tlsDesired = desired.Where(static e => e.Metadata.Category != CertCategory.CodeSigning).ToList();
+		var tlsDesired = RuntimeEnvAdapterHelper.FilterTlsEntries(desired);
 		var (applicable, unsupported) = TrustStoreFilter.Filter(TrustStoreModel, tlsDesired);
 		var unsupportedShas = unsupported.Select(static u => u.Metadata.Sha256).ToList();
 
@@ -261,24 +230,20 @@ public sealed class NodeJsAdapter(
 		var bundlePath = instance.Location ?? bundleContext.GetBundlePath(scope);
 		_ = envVarEngine.RemoveTokenFromVar(VarNodeOptions, FlagUseOpenSslCa, scope);
 
-		var restoredFlags = TryReadArchiveText(owned, ArchiveRemovedFlagsKey);
+		var restoredFlags = RuntimeEnvAdapterHelper.TryReadArchiveText(owned, ArchiveRemovedFlagsKey);
 		if (!string.IsNullOrWhiteSpace(restoredFlags)) {
 			foreach (var flag in restoredFlags.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries)) {
 				_ = envVarEngine.EnsureTokenInVar(VarNodeOptions, flag, scope);
 			}
 		}
 
-		var priorSslCertFile = TryReadArchiveText(owned, ArchiveSslCertFileKey);
-		if (!string.IsNullOrWhiteSpace(priorSslCertFile)) {
-			envVarEngine.SetManagedVar(VarSslCertFile, priorSslCertFile, scope);
-		}
-		else {
-			envVarEngine.RemoveManagedVarIfMatching(VarSslCertFile, bundlePath, scope);
-		}
+		RuntimeEnvAdapterHelper.RestoreOrRemoveManagedVar(envVarEngine, owned, ArchiveSslCertFileKey, VarSslCertFile, bundlePath, scope);
 
 		var reqBundle = envVarEngine.GetScopeValue("REQUESTS_CA_BUNDLE", scope);
 		var pipCert = envVarEngine.GetScopeValue("PIP_CERT", scope);
-		if (!PathsMatch(reqBundle, bundlePath) && !PathsMatch(pipCert, bundlePath) && File.Exists(bundlePath)) {
+		if (!RuntimeEnvAdapterHelper.PathsMatch(reqBundle, bundlePath)
+			&& !RuntimeEnvAdapterHelper.PathsMatch(pipCert, bundlePath)
+			&& File.Exists(bundlePath)) {
 			File.Delete(bundlePath);
 		}
 	}
@@ -286,35 +251,4 @@ public sealed class NodeJsAdapter(
 	private static bool HasConflictingCaFlags(string? nodeOpts) =>
 		EnvVarEngine.ContainsToken(nodeOpts, FlagUseSystemCa)
 		|| EnvVarEngine.ContainsToken(nodeOpts, FlagUseBundledCa);
-
-	private static bool HasArchive(AdapterLedgerEntry owned, string key) =>
-		owned.ArchivedCerts.Any(a => string.Equals(a.Alias, key, StringComparison.Ordinal));
-
-	private static string? TryReadArchiveText(AdapterLedgerEntry owned, string key) {
-		var rec = owned.ArchivedCerts.FirstOrDefault(a => string.Equals(a.Alias, key, StringComparison.Ordinal));
-		if (rec is null || string.IsNullOrEmpty(rec.Base64Der)) {
-			return null;
-		}
-
-		try {
-			return Encoding.UTF8.GetString(Convert.FromBase64String(rec.Base64Der));
-		}
-		catch (FormatException) {
-			return null;
-		}
-	}
-
-	private static bool PathsMatch(string? a, string? b) {
-		if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) {
-			return false;
-		}
-
-		try {
-			var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-			return string.Equals(Path.GetFullPath(a.Trim().Trim('"')), Path.GetFullPath(b.Trim().Trim('"')), cmp);
-		}
-		catch (ArgumentException) {
-			return false;
-		}
-	}
 }
