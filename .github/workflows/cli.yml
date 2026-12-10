@@ -429,7 +429,7 @@ jobs:
 
           CLI="./tool/revokecncerts"
           "$CLI" apply --scope user --target browser-firefox --catalog "$WORK/cat" --yes
-          "$CLI" verify --scope user --target browser-firefox --catalog "$WORK/cat"
+          "$CLI" verify --target browser-firefox --catalog "$WORK/cat"
 
           # 6. Verify real Mozilla NSS certutil accepts key4.db PBMAC1 HMAC signature (shows p,p,p) and rejects leaf!
           echo "=== certutil -L after apply ==="
