@@ -39,6 +39,7 @@ public sealed class NssEngine(
 	private const uint CktNssNotTrusted = 0xCE53435A;
 	private const uint CktNssTrustUnknown = 0xCE53435B;
 	private const uint CkmSha1 = 0x00000220;
+	private const uint CkmSha256 = 0x00000250;
 
 	// PKCS#11 v3.2 standard trust attributes (NSS 3.98+ / Firefox 130+)
 	private const uint CkaNameHashAlgorithm = 0x0000008C;
@@ -68,6 +69,7 @@ public sealed class NssEngine(
 	private static readonly byte[] CktNotTrustedBytes = ToBigEndian4(CktNssNotTrusted);
 	private static readonly byte[] CktNssUnknownBytes = ToBigEndian4(CktNssTrustUnknown);
 	private static readonly byte[] CkmSha1Bytes = ToBigEndian4(CkmSha1);
+	private static readonly byte[] CkmSha256Bytes = ToBigEndian4(CkmSha256);
 	private static readonly byte[] CkcX509Bytes = [0, 0, 0, 0];
 	private static readonly byte[] TrueByte = [1];
 	private static readonly byte[] FalseByte = [0];
@@ -115,6 +117,7 @@ public sealed class NssEngine(
 					var sha256 = X509CertificateHelper.ComputeSha256Hex(der);
 					var sha1Hex = Convert.ToHexStringLower(ComputeHash(HashAlgorithmName.SHA1, der));
 					certSha256BySha1Hex[sha1Hex] = sha256;
+					certSha256BySha1Hex[sha256] = sha256;
 
 					var issuer = ReadBlobOrNull(reader, 1);
 					var serial = ReadBlobOrNull(reader, 2);
@@ -337,6 +340,7 @@ public sealed class NssEngine(
 		var serialAsn1 = ExtractRawAsn1Serial(rawDer, x509.SerialNumberBytes.Span);
 		var ckaId = ComputeHash(HashAlgorithmName.SHA1, x509.GetPublicKey());
 		var sha1Hash = ComputeHash(HashAlgorithmName.SHA1, rawDer);
+		var sha256Hash = ComputeHash(HashAlgorithmName.SHA256, rawDer);
 		var md5Hash = ComputeHash(HashAlgorithmName.MD5, rawDer);
 		var labelBytes = Encoding.UTF8.GetBytes(entry.Metadata.Name);
 
@@ -370,7 +374,7 @@ public sealed class NssEngine(
 
 		// Modern NSS 3.98+ (PKCS#11 v3.2) looks up CKO_TRUST (0x0B) first, falling back to legacy CKO_NSS_TRUST (0xCE534353).
 		var existingPkcsTrustRowId = hasPkcs11Trust
-			? FindPkcs11TrustObjectRowId(certConn, certTx, issuerDer, serialAsn1, sha1Hash)
+			? FindPkcs11TrustObjectRowId(certConn, certTx, issuerDer, serialAsn1, sha1Hash, sha256Hash)
 			: null;
 		if (existingPkcsTrustRowId is not null) {
 			var pkcsRowId = existingPkcsTrustRowId.Value;
@@ -384,12 +388,12 @@ public sealed class NssEngine(
 			updPkcs.Transaction = certTx;
 			updPkcs.CommandText = """
 				UPDATE nssPublic
-				SET a62c = $t, a62d = $t, a62e = $t, a62f = $t, a635 = $sha1, a8c = $alg
+				SET a62c = $t, a62d = $t, a62e = $t, a62f = $t, a635 = $hash, a8c = $alg
 				WHERE id = $id;
 				""";
 			updPkcs.Parameters.AddWithValue("$t", CktPkcsNotTrustedBytes);
-			updPkcs.Parameters.AddWithValue("$sha1", sha1Hash);
-			updPkcs.Parameters.AddWithValue("$alg", CkmSha1Bytes);
+			updPkcs.Parameters.AddWithValue("$hash", sha256Hash);
+			updPkcs.Parameters.AddWithValue("$alg", CkmSha256Bytes);
 			updPkcs.Parameters.AddWithValue("$id", pkcsRowId);
 			updPkcs.ExecuteNonQuery();
 
@@ -402,8 +406,8 @@ public sealed class NssEngine(
 				CktPkcsNotTrustedBytes,
 				CktPkcsNotTrustedBytes,
 				CktPkcsNotTrustedBytes,
-				sha1Hash,
-				CkmSha1Bytes,
+				sha256Hash,
+				CkmSha256Bytes,
 				writtenSigIds);
 
 			return archived;
@@ -456,7 +460,7 @@ public sealed class NssEngine(
 			insPkcs.Transaction = certTx;
 			insPkcs.CommandText = """
 				INSERT INTO nssPublic (id, a0, a1, a2, a3, a81, a82, a170, a62c, a62d, a62e, a62f, a635, a8c)
-				VALUES ($id, $a0, $a1, $a2, $a3, $a81, $a82, $a170, $t, $t, $t, $t, $sha1, $alg);
+				VALUES ($id, $a0, $a1, $a2, $a3, $a81, $a82, $a170, $t, $t, $t, $t, $hash, $alg);
 				""";
 			insPkcs.Parameters.AddWithValue("$id", (long)newPkcsObjId);
 			insPkcs.Parameters.AddWithValue("$a0", CkoPkcsTrustBytes);
@@ -467,8 +471,8 @@ public sealed class NssEngine(
 			insPkcs.Parameters.AddWithValue("$a82", serialAsn1);
 			insPkcs.Parameters.AddWithValue("$a170", TrueByte);
 			insPkcs.Parameters.AddWithValue("$t", CktPkcsNotTrustedBytes);
-			insPkcs.Parameters.AddWithValue("$sha1", sha1Hash);
-			insPkcs.Parameters.AddWithValue("$alg", CkmSha1Bytes);
+			insPkcs.Parameters.AddWithValue("$hash", sha256Hash);
+			insPkcs.Parameters.AddWithValue("$alg", CkmSha256Bytes);
 			insPkcs.ExecuteNonQuery();
 
 			WritePkcs11TrustSignatures(
@@ -480,8 +484,8 @@ public sealed class NssEngine(
 				CktPkcsNotTrustedBytes,
 				CktPkcsNotTrustedBytes,
 				CktPkcsNotTrustedBytes,
-				sha1Hash,
-				CkmSha1Bytes,
+				sha256Hash,
+				CkmSha256Bytes,
 				writtenSigIds);
 
 			return archived;
@@ -537,7 +541,7 @@ public sealed class NssEngine(
 		ArchivedCert? priorArchive,
 		List<string> writtenSigIds) {
 		var certIdsToDelete = new List<long>();
-		var matchedCerts = new List<(byte[] Issuer, byte[] Serial, byte[] Sha1, byte[] Md5)>();
+		var matchedCerts = new List<(byte[] Issuer, byte[] Serial, byte[] Sha1, byte[] Sha256, byte[] Md5)>();
 
 		using (var cmd = certConn.CreateCommand()) {
 			cmd.Transaction = certTx;
@@ -555,7 +559,12 @@ public sealed class NssEngine(
 					var issuer = ReadBlobOrNull(reader, 2);
 					var serial = ReadBlobOrNull(reader, 3);
 					if (issuer is not null && serial is not null) {
-						matchedCerts.Add((issuer, serial, ComputeHash(HashAlgorithmName.SHA1, der), ComputeHash(HashAlgorithmName.MD5, der)));
+						matchedCerts.Add((
+							issuer,
+							serial,
+							ComputeHash(HashAlgorithmName.SHA1, der),
+							ComputeHash(HashAlgorithmName.SHA256, der),
+							ComputeHash(HashAlgorithmName.MD5, der)));
 					}
 				}
 			}
@@ -574,16 +583,17 @@ public sealed class NssEngine(
 			&& string.Equals(priorArchive.Alias, AliasPreExistingPkcs11Trust, StringComparison.Ordinal)
 			&& TryDecodePkcs11TrustSnapshot(priorArchive.Base64Der, out origPkcsTrust);
 
-		foreach (var (issuer, serial, sha1, md5) in matchedCerts) {
+		foreach (var (issuer, serial, sha1, sha256, md5) in matchedCerts) {
 			if (hasPkcs11Trust) {
 				var pkcsRowIds = new List<long>();
 				using (var findPkcs = certConn.CreateCommand()) {
 					findPkcs.Transaction = certTx;
-					findPkcs.CommandText = "SELECT id FROM nssPublic WHERE a0 = $ckoPkcs AND ((a81 = $issuer AND a82 = $serial) OR a635 = $sha1);";
+					findPkcs.CommandText = "SELECT id FROM nssPublic WHERE a0 = $ckoPkcs AND ((a81 = $issuer AND a82 = $serial) OR a635 = $sha1 OR a635 = $sha256);";
 					findPkcs.Parameters.AddWithValue("$ckoPkcs", CkoPkcsTrustBytes);
 					findPkcs.Parameters.AddWithValue("$issuer", issuer);
 					findPkcs.Parameters.AddWithValue("$serial", serial);
 					findPkcs.Parameters.AddWithValue("$sha1", sha1);
+					findPkcs.Parameters.AddWithValue("$sha256", sha256);
 					using var reader = findPkcs.ExecuteReader();
 					while (reader.Read()) {
 						pkcsRowIds.Add(reader.GetInt64(0));
@@ -593,19 +603,21 @@ public sealed class NssEngine(
 				foreach (var pkcsRowId in pkcsRowIds) {
 					var pkcsObjId = unchecked((uint)pkcsRowId);
 					if (restorePriorPkcsTrust) {
+						var restoredAlg = origPkcsTrust.HashAlg.AsSpan().SequenceEqual(CkmSha1Bytes) ? CkmSha1Bytes : CkmSha256Bytes;
+						var restoredHash = restoredAlg == CkmSha1Bytes ? sha1 : sha256;
 						using var updPkcs = certConn.CreateCommand();
 						updPkcs.Transaction = certTx;
 						updPkcs.CommandText = """
 							UPDATE nssPublic
-							SET a62c = $s, a62d = $c, a62e = $cs, a62f = $e, a635 = $sha1, a8c = $alg
+							SET a62c = $s, a62d = $c, a62e = $cs, a62f = $e, a635 = $hash, a8c = $alg
 							WHERE id = $id;
 							""";
 						updPkcs.Parameters.AddWithValue("$s", origPkcsTrust.ServerAuth);
 						updPkcs.Parameters.AddWithValue("$c", origPkcsTrust.ClientAuth);
 						updPkcs.Parameters.AddWithValue("$cs", origPkcsTrust.CodeSigning);
 						updPkcs.Parameters.AddWithValue("$e", origPkcsTrust.Email);
-						updPkcs.Parameters.AddWithValue("$sha1", sha1);
-						updPkcs.Parameters.AddWithValue("$alg", origPkcsTrust.HashAlg);
+						updPkcs.Parameters.AddWithValue("$hash", restoredHash);
+						updPkcs.Parameters.AddWithValue("$alg", restoredAlg);
 						updPkcs.Parameters.AddWithValue("$id", pkcsRowId);
 						updPkcs.ExecuteNonQuery();
 
@@ -618,8 +630,8 @@ public sealed class NssEngine(
 							origPkcsTrust.ClientAuth,
 							origPkcsTrust.CodeSigning,
 							origPkcsTrust.Email,
-							sha1,
-							origPkcsTrust.HashAlg,
+							restoredHash,
+							restoredAlg,
 							writtenSigIds);
 						continue;
 					}
@@ -1017,14 +1029,16 @@ public sealed class NssEngine(
 		SqliteTransaction tx,
 		byte[] issuerDer,
 		byte[] serialAsn1,
-		byte[] sha1Hash) {
+		byte[] sha1Hash,
+		byte[] sha256Hash) {
 		using var cmd = conn.CreateCommand();
 		cmd.Transaction = tx;
-		cmd.CommandText = "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR a635 = $sha1) LIMIT 1;";
+		cmd.CommandText = "SELECT id FROM nssPublic WHERE a0 = $a0 AND ((a81 = $a81 AND a82 = $a82) OR a635 = $sha1 OR a635 = $sha256) LIMIT 1;";
 		cmd.Parameters.AddWithValue("$a0", CkoPkcsTrustBytes);
 		cmd.Parameters.AddWithValue("$a81", issuerDer);
 		cmd.Parameters.AddWithValue("$a82", serialAsn1);
 		cmd.Parameters.AddWithValue("$sha1", sha1Hash);
+		cmd.Parameters.AddWithValue("$sha256", sha256Hash);
 		var result = cmd.ExecuteScalar();
 		return result is null or DBNull ? null : Convert.ToInt64(result, CultureInfo.InvariantCulture);
 	}
