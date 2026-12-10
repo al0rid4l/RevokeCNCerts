@@ -28,6 +28,7 @@ internal static class CommandLineFactory {
 
 		app.Add(async (_, _) => {
 			if (interactive && interactiveHandler is not null) {
+				interactive = false;
 				return await interactiveHandler(CancellationToken.None).ConfigureAwait(false);
 			}
 
@@ -39,98 +40,30 @@ internal static class CommandLineFactory {
 	}
 
 	private static Command BuildPlanCommand(CommandRunner runner) {
-		string? preset = null;
-		bool? includeHkMo = null;
-		bool? includeLocalCa = null;
-		bool? includeGlobalMalicious = null;
-		CodeSigningMode? codeSigning = null;
-		bool? includeExpired = null;
-		TargetScope? scope = null;
-		var targets = new List<string>();
-		string? catalogPath = null;
-		var format = "text";
-		var forceBrowserPolicy = false;
+		var state = new PolicyOptionState();
+		var cmd = new Command("plan", "Dry-run policy evaluation without modifying trust stores") { new HelpOption() };
+		state.RegisterOn(cmd);
 
-		var cmd = new Command("plan", "Dry-run policy evaluation without modifying trust stores") {
-			new HelpOption(),
-			{ "preset=", "Policy preset (balanced|strict|ca-only)", v => preset = v },
-			{ "include-hk-mo", "Include Hong Kong & Macao CAs", v => includeHkMo = v is not null },
-			{ "include-local-ca", "Include local/enterprise CAs", v => includeLocalCa = v is not null },
-			{ "no-global-malicious", "Exclude non-CN known malicious CAs (global_malicious)", v => { if (v is not null) { includeGlobalMalicious = false; } } },
-			{ "code-signing=", "Windows code signing mode (none|intrusive|all)", v => codeSigning = ParseCodeSigning(v) },
-			{ "include-expired", "Include expired medium/low TLS certificates", v => includeExpired = v is not null },
-			{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) },
-			{ "target=", "Restrict to specific adapter ID (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { targets.Add(v); } } },
-			{ "catalog=", "Explicit catalog directory path", v => catalogPath = v },
-			{ "format=", "Output format (text|json)", v => format = v ?? "text" },
-			{ "force-browser-policy", "Force writing Windows/macOS Chromium enterprise policies (managed endpoints only)", v => forceBrowserPolicy = v is not null }
-		};
-
-		cmd.Add((_, _) => ValueTask.FromResult(runner.RunPlan(new PolicyCommandOptions {
-			Preset = preset,
-			IncludeHkMo = includeHkMo,
-			IncludeLocalCa = includeLocalCa,
-			IncludeGlobalMalicious = includeGlobalMalicious,
-			CodeSigning = codeSigning,
-			IncludeExpired = includeExpired,
-			Scope = scope,
-			Targets = targets,
-			CatalogPath = catalogPath,
-			Format = format,
-			ForceBrowserPolicy = forceBrowserPolicy
-		})));
-
+		cmd.Add((_, _) => ValueTask.FromResult(runner.RunPlan(state.SnapshotPolicyAndReset())));
 		return cmd;
 	}
 
 	private static Command BuildApplyCommand(CommandRunner runner) {
-		string? preset = null;
-		bool? includeHkMo = null;
-		bool? includeLocalCa = null;
-		bool? includeGlobalMalicious = null;
-		CodeSigningMode? codeSigning = null;
-		bool? includeExpired = null;
-		TargetScope? scope = null;
-		var targets = new List<string>();
-		string? catalogPath = null;
-		var format = "text";
+		var state = new PolicyOptionState();
 		var yes = false;
 		var noSave = false;
-		var forceBrowserPolicy = false;
 
-		var cmd = new Command("apply", "Apply desired revocation policy to detected targets") {
-			new HelpOption(),
-			{ "preset=", "Policy preset (balanced|strict|ca-only)", v => preset = v },
-			{ "include-hk-mo", "Include Hong Kong & Macao CAs", v => includeHkMo = v is not null },
-			{ "include-local-ca", "Include local/enterprise CAs", v => includeLocalCa = v is not null },
-			{ "no-global-malicious", "Exclude non-CN known malicious CAs (global_malicious)", v => { if (v is not null) { includeGlobalMalicious = false; } } },
-			{ "code-signing=", "Windows code signing mode (none|intrusive|all)", v => codeSigning = ParseCodeSigning(v) },
-			{ "include-expired", "Include expired medium/low TLS certificates", v => includeExpired = v is not null },
-			{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) },
-			{ "target=", "Restrict to specific adapter ID (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { targets.Add(v); } } },
-			{ "catalog=", "Explicit catalog directory path", v => catalogPath = v },
-			{ "format=", "Output format (text|json)", v => format = v ?? "text" },
-			{ "y|yes", "Confirm non-interactive execution", v => yes = v is not null },
-			{ "no-save", "Do not persist effective policy back to config.json", v => noSave = v is not null },
-			{ "force-browser-policy", "Force writing Windows/macOS Chromium enterprise policies (managed endpoints only)", v => forceBrowserPolicy = v is not null }
-		};
+		var cmd = new Command("apply", "Apply desired revocation policy to detected targets") { new HelpOption() };
+		state.RegisterOn(cmd);
+		cmd.Add("y|yes", "Confirm non-interactive execution", v => yes = v is not null);
+		cmd.Add("no-save", "Do not persist effective policy back to config.json", v => noSave = v is not null);
 
-		cmd.Add((_, _) => ValueTask.FromResult(runner.RunApply(new ApplyCommandOptions {
-			Preset = preset,
-			IncludeHkMo = includeHkMo,
-			IncludeLocalCa = includeLocalCa,
-			IncludeGlobalMalicious = includeGlobalMalicious,
-			CodeSigning = codeSigning,
-			IncludeExpired = includeExpired,
-			Scope = scope,
-			Targets = targets,
-			CatalogPath = catalogPath,
-			Format = format,
-			Yes = yes,
-			NoSave = noSave,
-			ForceBrowserPolicy = forceBrowserPolicy
-		})));
-
+		cmd.Add((_, _) => {
+			var opts = state.SnapshotApplyAndReset(yes, noSave);
+			yes = false;
+			noSave = false;
+			return ValueTask.FromResult(runner.RunApply(opts));
+		});
 		return cmd;
 	}
 
@@ -150,13 +83,21 @@ internal static class CommandLineFactory {
 			{ "proxy=", "Override HTTP/HTTPS proxy URL for --with-db-update", v => proxy = v }
 		};
 
-		cmd.Add(async (_, _) => await runner.RunSyncAsync(new SyncCommandOptions {
-			Quiet = quiet,
-			WithDbUpdate = withDbUpdate,
-			Scope = scope,
-			CatalogPath = catalogPath,
-			Proxy = proxy
-		}, CancellationToken.None).ConfigureAwait(false));
+		cmd.Add(async (_, _) => {
+			var opts = new SyncCommandOptions {
+				Quiet = quiet,
+				WithDbUpdate = withDbUpdate,
+				Scope = scope,
+				CatalogPath = catalogPath,
+				Proxy = proxy
+			};
+			quiet = false;
+			withDbUpdate = false;
+			scope = null;
+			catalogPath = null;
+			proxy = null;
+			return await runner.RunSyncAsync(opts, CancellationToken.None).ConfigureAwait(false);
+		});
 
 		return cmd;
 	}
@@ -173,11 +114,17 @@ internal static class CommandLineFactory {
 			{ "target=", "Restrict to specific adapter ID (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { targets.Add(v); } } }
 		};
 
-		cmd.Add((_, _) => ValueTask.FromResult(runner.RunVerify(new VerifyCommandOptions {
-			Format = format,
-			CatalogPath = catalogPath,
-			Targets = targets
-		})));
+		cmd.Add((_, _) => {
+			var opts = new VerifyCommandOptions {
+				Format = format,
+				CatalogPath = catalogPath,
+				Targets = [.. targets]
+			};
+			format = "text";
+			catalogPath = null;
+			targets.Clear();
+			return ValueTask.FromResult(runner.RunVerify(opts));
+		});
 
 		return cmd;
 	}
@@ -194,11 +141,17 @@ internal static class CommandLineFactory {
 			{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) }
 		};
 
-		cmd.Add((_, _) => ValueTask.FromResult(runner.RunRestore(new RestoreCommandOptions {
-			RawBaseline = rawBaseline,
-			Force = force,
-			Scope = scope
-		})));
+		cmd.Add((_, _) => {
+			var opts = new RestoreCommandOptions {
+				RawBaseline = rawBaseline,
+				Force = force,
+				Scope = scope
+			};
+			rawBaseline = false;
+			force = false;
+			scope = null;
+			return ValueTask.FromResult(runner.RunRestore(opts));
+		});
 
 		return cmd;
 	}
@@ -215,11 +168,17 @@ internal static class CommandLineFactory {
 			{ "scope=", "Target scope (all|system|user)", v => updateScope = ParseScope(v) },
 			{ "proxy=", "Override HTTP/HTTPS proxy URL", v => proxy = v }
 		};
-		updateCmd.Add(async (_, _) => await runner.RunDbUpdateAsync(new DbUpdateCommandOptions {
-			AllowDowngrade = allowDowngrade,
-			Scope = updateScope,
-			Proxy = proxy
-		}, CancellationToken.None).ConfigureAwait(false));
+		updateCmd.Add(async (_, _) => {
+			var opts = new DbUpdateCommandOptions {
+				AllowDowngrade = allowDowngrade,
+				Scope = updateScope,
+				Proxy = proxy
+			};
+			allowDowngrade = false;
+			updateScope = null;
+			proxy = null;
+			return await runner.RunDbUpdateAsync(opts, CancellationToken.None).ConfigureAwait(false);
+		});
 
 		string? listCatalog = null;
 		string? region = null;
@@ -247,7 +206,11 @@ internal static class CommandLineFactory {
 			new HelpOption(),
 			{ "catalog=", "Explicit catalog directory path", v => checkCatalog = v }
 		};
-		checkCmd.Add((_, _) => ValueTask.FromResult(runner.RunDbCheck(checkCatalog)));
+		checkCmd.Add((_, _) => {
+			var path = checkCatalog;
+			checkCatalog = null;
+			return ValueTask.FromResult(runner.RunDbCheck(path));
+		});
 
 		dbCmd.Add(updateCmd);
 		dbCmd.Add(listCmd);
@@ -262,60 +225,59 @@ internal static class CommandLineFactory {
 		var listFormat = "text";
 		var listCmd = new Command("list", "List configured allowlist entries") {
 			new HelpOption(),
-			{ "scope=", "Target scope (all|system|user)", v => listScope = ParseScope(v) },
+			{ "scope=", "Scope to inspect (all|system|user)", v => listScope = ParseScope(v) },
 			{ "format=", "Output format (text|json)", v => listFormat = v ?? "text" }
 		};
-		listCmd.Add((_, _) => ValueTask.FromResult(runner.RunAllowlistList(new AllowlistCommandOptions {
-			Scope = listScope,
-			Format = listFormat
-		})));
-
-		var addShas = new List<string>();
-		var addOrgs = new List<string>();
-		TargetScope? addScope = null;
-		var addCmd = new Command("add", "Add SHA-256 fingerprint(s) or organization name(s) to allowlist") {
-			new HelpOption(),
-			{ "sha256=", "Certificate DER SHA-256 hex fingerprint (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { addShas.Add(v); } } },
-			{ "org=", "Organization name to exempt (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { addOrgs.Add(v); } } },
-			{ "scope=", "Config scope to update (system|user)", v => addScope = ParseScope(v) }
-		};
-		addCmd.Add((_, _) => {
+		listCmd.Add((_, _) => {
 			var opts = new AllowlistCommandOptions {
-				Sha256 = [.. addShas],
-				Orgs = [.. addOrgs],
-				Scope = addScope
+				Scope = listScope,
+				Format = listFormat
 			};
-			addShas.Clear();
-			addOrgs.Clear();
-			addScope = null;
-			return ValueTask.FromResult(runner.RunAllowlistAdd(opts));
-		});
-
-		var removeShas = new List<string>();
-		var removeOrgs = new List<string>();
-		TargetScope? removeScope = null;
-		var removeCmd = new Command("remove", "Remove SHA-256 fingerprint(s) or organization name(s) from allowlist") {
-			new HelpOption(),
-			{ "sha256=", "Certificate DER SHA-256 hex fingerprint (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { removeShas.Add(v); } } },
-			{ "org=", "Organization name to remove (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { removeOrgs.Add(v); } } },
-			{ "scope=", "Config scope to update (system|user)", v => removeScope = ParseScope(v) }
-		};
-		removeCmd.Add((_, _) => {
-			var opts = new AllowlistCommandOptions {
-				Sha256 = [.. removeShas],
-				Orgs = [.. removeOrgs],
-				Scope = removeScope
-			};
-			removeShas.Clear();
-			removeOrgs.Clear();
-			removeScope = null;
-			return ValueTask.FromResult(runner.RunAllowlistRemove(opts));
+			listScope = null;
+			listFormat = "text";
+			return ValueTask.FromResult(runner.RunAllowlistList(opts));
 		});
 
 		allowCmd.Add(listCmd);
-		allowCmd.Add(addCmd);
-		allowCmd.Add(removeCmd);
+		allowCmd.Add(BuildAllowlistMutationCommand(
+			"add",
+			"Add SHA-256 fingerprint(s) or organization name(s) to allowlist",
+			"Organization name to exempt (repeatable)",
+			runner.RunAllowlistAdd));
+		allowCmd.Add(BuildAllowlistMutationCommand(
+			"remove",
+			"Remove SHA-256 fingerprint(s) or organization name(s) from allowlist",
+			"Organization name to remove (repeatable)",
+			runner.RunAllowlistRemove));
 		return allowCmd;
+	}
+
+	private static Command BuildAllowlistMutationCommand(
+		string name,
+		string description,
+		string orgOptionDescription,
+		Func<AllowlistCommandOptions, int> handler) {
+		var shas = new List<string>();
+		var orgs = new List<string>();
+		TargetScope? scope = null;
+		var cmd = new Command(name, description) {
+			new HelpOption(),
+			{ "sha256=", "Certificate DER SHA-256 hex fingerprint (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { shas.Add(v); } } },
+			{ "org=", orgOptionDescription, v => { if (!string.IsNullOrWhiteSpace(v)) { orgs.Add(v); } } },
+			{ "scope=", "Config scope to update (system|user)", v => scope = ParseScope(v) }
+		};
+		cmd.Add((_, _) => {
+			var opts = new AllowlistCommandOptions {
+				Sha256 = [.. shas],
+				Orgs = [.. orgs],
+				Scope = scope
+			};
+			shas.Clear();
+			orgs.Clear();
+			scope = null;
+			return ValueTask.FromResult(handler(opts));
+		});
+		return cmd;
 	}
 
 	private static Command BuildScheduleCommand(CommandRunner runner) {
@@ -328,7 +290,11 @@ internal static class CommandLineFactory {
 				{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) }
 			};
 			var capturedAction = action;
-			sub.Add((_, _) => ValueTask.FromResult(runner.RunSchedule(capturedAction, scope)));
+			sub.Add((_, _) => {
+				var effectiveScope = scope;
+				scope = null;
+				return ValueTask.FromResult(runner.RunSchedule(capturedAction, effectiveScope));
+			});
 			schedCmd.Add(sub);
 		}
 
@@ -366,6 +332,12 @@ internal static class CommandLineFactory {
 					Scope = scope,
 					CatalogPath = catalogPath
 				};
+				output = null;
+				preset = null;
+				includeHkMo = null;
+				includeLocalCa = null;
+				catalogPath = null;
+				scope = null;
 				return ValueTask.FromResult(capturedKind == "nixos"
 					? runner.RunExportNixos(opts)
 					: runner.RunExportBundle(opts));
@@ -401,5 +373,85 @@ internal static class CommandLineFactory {
 		}
 
 		return assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+	}
+
+	private sealed class PolicyOptionState {
+		private string? _preset;
+		private bool? _includeHkMo;
+		private bool? _includeLocalCa;
+		private bool? _includeGlobalMalicious;
+		private CodeSigningMode? _codeSigning;
+		private bool? _includeExpired;
+		private TargetScope? _scope;
+		private readonly List<string> _targets = [];
+		private string? _catalogPath;
+		private string _format = "text";
+		private bool _forceBrowserPolicy;
+
+		public void RegisterOn(Command cmd) {
+			cmd.Add("preset=", "Policy preset (balanced|strict|ca-only)", v => _preset = v);
+			cmd.Add("include-hk-mo", "Include Hong Kong & Macao CAs", v => _includeHkMo = v is not null);
+			cmd.Add("include-local-ca", "Include local/enterprise CAs", v => _includeLocalCa = v is not null);
+			cmd.Add("no-global-malicious", "Exclude non-CN known malicious CAs (global_malicious)", v => { if (v is not null) { _includeGlobalMalicious = false; } });
+			cmd.Add("code-signing=", "Windows code signing mode (none|intrusive|all)", v => _codeSigning = ParseCodeSigning(v));
+			cmd.Add("include-expired", "Include expired medium/low TLS certificates", v => _includeExpired = v is not null);
+			cmd.Add("scope=", "Target scope (all|system|user)", v => _scope = ParseScope(v));
+			cmd.Add("target=", "Restrict to specific adapter ID (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { _targets.Add(v); } });
+			cmd.Add("catalog=", "Explicit catalog directory path", v => _catalogPath = v);
+			cmd.Add("format=", "Output format (text|json)", v => _format = v ?? "text");
+			cmd.Add("force-browser-policy", "Force writing Windows/macOS Chromium enterprise policies (managed endpoints only)", v => _forceBrowserPolicy = v is not null);
+		}
+
+		public PolicyCommandOptions SnapshotPolicyAndReset() {
+			var opts = new PolicyCommandOptions {
+				Preset = _preset,
+				IncludeHkMo = _includeHkMo,
+				IncludeLocalCa = _includeLocalCa,
+				IncludeGlobalMalicious = _includeGlobalMalicious,
+				CodeSigning = _codeSigning,
+				IncludeExpired = _includeExpired,
+				Scope = _scope,
+				Targets = [.. _targets],
+				CatalogPath = _catalogPath,
+				Format = _format,
+				ForceBrowserPolicy = _forceBrowserPolicy
+			};
+			Reset();
+			return opts;
+		}
+
+		public ApplyCommandOptions SnapshotApplyAndReset(bool yes, bool noSave) {
+			var opts = new ApplyCommandOptions {
+				Preset = _preset,
+				IncludeHkMo = _includeHkMo,
+				IncludeLocalCa = _includeLocalCa,
+				IncludeGlobalMalicious = _includeGlobalMalicious,
+				CodeSigning = _codeSigning,
+				IncludeExpired = _includeExpired,
+				Scope = _scope,
+				Targets = [.. _targets],
+				CatalogPath = _catalogPath,
+				Format = _format,
+				ForceBrowserPolicy = _forceBrowserPolicy,
+				Yes = yes,
+				NoSave = noSave
+			};
+			Reset();
+			return opts;
+		}
+
+		private void Reset() {
+			_preset = null;
+			_includeHkMo = null;
+			_includeLocalCa = null;
+			_includeGlobalMalicious = null;
+			_codeSigning = null;
+			_includeExpired = null;
+			_scope = null;
+			_targets.Clear();
+			_catalogPath = null;
+			_format = "text";
+			_forceBrowserPolicy = false;
+		}
 	}
 }
