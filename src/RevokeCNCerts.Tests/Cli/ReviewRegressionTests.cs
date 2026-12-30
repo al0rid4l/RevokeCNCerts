@@ -187,16 +187,20 @@ public sealed class ReviewRegressionTests : IDisposable {
 	[Fact]
 	public void I6AndI7WizardPresetDefaultsDoNotDegradeStrictAndNixOsReceivesCatalogSerial() {
 		var strictModel = WizardSelectionModel.ForPreset("strict");
+		Assert.True(strictModel.IncludeHkMo);
+		Assert.True(strictModel.IncludeLocalCa);
+		Assert.Equal(CodeSigningMode.All, strictModel.CodeSigning);
 		var strictPolicy = strictModel.ToDesiredPolicy();
 		Assert.Equal("strict", strictPolicy.Preset);
-		Assert.True(strictPolicy.IncludeHkMo);
-		Assert.True(strictPolicy.IncludeLocalCa);
-		Assert.Equal(CodeSigningMode.All, strictPolicy.CodeSigning);
+		Assert.Null(strictPolicy.IncludeHkMo);
+		Assert.Null(strictPolicy.IncludeLocalCa);
+		Assert.Null(strictPolicy.CodeSigning);
 
 		var caOnlyModel = WizardSelectionModel.ForPreset("ca-only");
+		Assert.Equal(CodeSigningMode.None, caOnlyModel.CodeSigning);
 		var caOnlyPolicy = caOnlyModel.ToDesiredPolicy();
 		Assert.Equal("ca-only", caOnlyPolicy.Preset);
-		Assert.Equal(CodeSigningMode.None, caOnlyPolicy.CodeSigning);
+		Assert.Null(caOnlyPolicy.CodeSigning);
 
 		// NixOS Apply writes real catalog serial into header comment.
 		var nixFs = Path.Combine(_tempRoot, "nix-i7");

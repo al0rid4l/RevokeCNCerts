@@ -110,7 +110,7 @@ internal sealed class CommandRunner(
 			if (!summary.HasFailures && !options.NoSave) {
 				var updatedConfig = ctx.Config with {
 					Policy = ctx.Policy,
-					ForceBrowserPolicy = options.ForceBrowserPolicy || ctx.Config.ForceBrowserPolicy
+					ForceBrowserPolicy = options.ForceBrowserPolicy ?? ctx.Config.ForceBrowserPolicy
 				};
 				services.ConfigStore.Save(ctx.Paths.ConfigFile, updatedConfig, isUserScope);
 			}
@@ -671,7 +671,7 @@ internal sealed class CommandRunner(
 		bool loadLedger = true) {
 		var scope = scopeOverride ?? ResolveEffectiveScope(options.Scope);
 		var (config, paths, allowlist) = LoadPolicyContext(scope);
-		ApplyBrowserPolicySetting(options.ForceBrowserPolicy || config.ForceBrowserPolicy);
+		ApplyBrowserPolicySetting(options.ForceBrowserPolicy ?? config.ForceBrowserPolicy);
 		var policy = MergePolicy(config.Policy, options);
 		var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
 		var sysLedger = loadLedger ? StateLedgerStore.LoadOrEmpty(services.SystemPaths.StateFile) : OwnedLedger.Empty;
@@ -752,13 +752,21 @@ internal sealed class CommandRunner(
 	}
 
 	private static DesiredPolicy MergePolicy(DesiredPolicy basePolicy, PolicyCommandOptions options) =>
-		new(
-			Preset: string.IsNullOrWhiteSpace(options.Preset) ? basePolicy.Preset : options.Preset,
-			IncludeHkMo: options.IncludeHkMo ?? basePolicy.IncludeHkMo,
-			IncludeLocalCa: options.IncludeLocalCa ?? basePolicy.IncludeLocalCa,
-			IncludeGlobalMalicious: options.IncludeGlobalMalicious ?? basePolicy.IncludeGlobalMalicious,
-			CodeSigning: options.CodeSigning ?? basePolicy.CodeSigning,
-			IncludeExpired: options.IncludeExpired ?? basePolicy.IncludeExpired);
+		!string.IsNullOrWhiteSpace(options.Preset)
+			? new(
+				Preset: options.Preset,
+				IncludeHkMo: options.IncludeHkMo,
+				IncludeLocalCa: options.IncludeLocalCa,
+				IncludeGlobalMalicious: options.IncludeGlobalMalicious,
+				CodeSigning: options.CodeSigning,
+				IncludeExpired: options.IncludeExpired)
+			: new(
+				Preset: basePolicy.Preset,
+				IncludeHkMo: options.IncludeHkMo ?? basePolicy.IncludeHkMo,
+				IncludeLocalCa: options.IncludeLocalCa ?? basePolicy.IncludeLocalCa,
+				IncludeGlobalMalicious: options.IncludeGlobalMalicious ?? basePolicy.IncludeGlobalMalicious,
+				CodeSigning: options.CodeSigning ?? basePolicy.CodeSigning,
+				IncludeExpired: options.IncludeExpired ?? basePolicy.IncludeExpired);
 
 	private static HashSet<string>? ToSet(IReadOnlyList<string> items) =>
 		items.Count == 0 ? null : new HashSet<string>(items, StringComparer.OrdinalIgnoreCase);

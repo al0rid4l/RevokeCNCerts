@@ -305,39 +305,19 @@ internal static class CommandLineFactory {
 		var exportCmd = new Command("export", "Export declarative modules or clean CA bundles") { new HelpOption() };
 
 		foreach (var kind in new[] { "nixos", "bundle" }) {
+			var state = new PolicyOptionState();
 			string? output = null;
-			string? preset = null;
-			bool? includeHkMo = null;
-			bool? includeLocalCa = null;
-			string? catalogPath = null;
-			TargetScope? scope = null;
 
 			var sub = new Command(kind, kind == "nixos" ? "Export NixOS declarative module" : "Export filtered ca-bundle.pem") {
 				new HelpOption(),
-				{ "o|output=", "Output file path", v => output = v },
-				{ "preset=", "Policy preset (balanced|strict|ca-only)", v => preset = v },
-				{ "include-hk-mo", "Include Hong Kong & Macao CAs", v => includeHkMo = v is not null },
-				{ "include-local-ca", "Include local/enterprise CAs", v => includeLocalCa = v is not null },
-				{ "scope=", "Target scope (all|system|user)", v => scope = ParseScope(v) },
-				{ "catalog=", "Explicit catalog directory path", v => catalogPath = v }
+				{ "o|output=", "Output file path", v => output = v }
 			};
+			state.RegisterPolicyFiltersOn(sub);
 
 			var capturedKind = kind;
 			sub.Add((_, _) => {
-				var opts = new ExportCommandOptions {
-					OutputPath = output,
-					Preset = preset,
-					IncludeHkMo = includeHkMo,
-					IncludeLocalCa = includeLocalCa,
-					Scope = scope,
-					CatalogPath = catalogPath
-				};
+				var opts = state.SnapshotExportAndReset(output);
 				output = null;
-				preset = null;
-				includeHkMo = null;
-				includeLocalCa = null;
-				catalogPath = null;
-				scope = null;
 				return ValueTask.FromResult(capturedKind == "nixos"
 					? runner.RunExportNixos(opts)
 					: runner.RunExportBundle(opts));
@@ -386,20 +366,29 @@ internal static class CommandLineFactory {
 		private readonly List<string> _targets = [];
 		private string? _catalogPath;
 		private string _format = "text";
-		private bool _forceBrowserPolicy;
+		private bool? _forceBrowserPolicy;
 
-		public void RegisterOn(Command cmd) {
-			cmd.Add("preset=", "Policy preset (balanced|strict|ca-only)", v => _preset = v);
-			cmd.Add("include-hk-mo", "Include Hong Kong & Macao CAs", v => _includeHkMo = v is not null);
-			cmd.Add("include-local-ca", "Include local/enterprise CAs", v => _includeLocalCa = v is not null);
+		public void RegisterPolicyFiltersOn(Command cmd) {
+			cmd.Add("preset=", "Policy preset (balanced|strict|ca-only); resets prior config overrides", v => _preset = v);
+			cmd.Add("include-hk-mo", "Include Hong Kong & Macao CAs", v => { if (v is not null) { _includeHkMo = true; } });
+			cmd.Add("no-hk-mo", "Exclude Hong Kong & Macao CAs", v => { if (v is not null) { _includeHkMo = false; } });
+			cmd.Add("include-local-ca", "Include local/enterprise CAs", v => { if (v is not null) { _includeLocalCa = true; } });
+			cmd.Add("no-local-ca", "Exclude local/enterprise CAs", v => { if (v is not null) { _includeLocalCa = false; } });
+			cmd.Add("include-global-malicious", "Include non-CN known malicious CAs (global_malicious)", v => { if (v is not null) { _includeGlobalMalicious = true; } });
 			cmd.Add("no-global-malicious", "Exclude non-CN known malicious CAs (global_malicious)", v => { if (v is not null) { _includeGlobalMalicious = false; } });
 			cmd.Add("code-signing=", "Windows code signing mode (none|intrusive|all)", v => _codeSigning = ParseCodeSigning(v));
-			cmd.Add("include-expired", "Include expired medium/low TLS certificates", v => _includeExpired = v is not null);
+			cmd.Add("include-expired", "Include expired medium/low TLS certificates", v => { if (v is not null) { _includeExpired = true; } });
+			cmd.Add("no-expired", "Exclude expired medium/low TLS certificates", v => { if (v is not null) { _includeExpired = false; } });
 			cmd.Add("scope=", "Target scope (all|system|user)", v => _scope = ParseScope(v));
-			cmd.Add("target=", "Restrict to specific adapter ID (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { _targets.Add(v); } });
 			cmd.Add("catalog=", "Explicit catalog directory path", v => _catalogPath = v);
+		}
+
+		public void RegisterOn(Command cmd) {
+			RegisterPolicyFiltersOn(cmd);
+			cmd.Add("target=", "Restrict to specific adapter ID (repeatable)", v => { if (!string.IsNullOrWhiteSpace(v)) { _targets.Add(v); } });
 			cmd.Add("format=", "Output format (text|json)", v => _format = v ?? "text");
-			cmd.Add("force-browser-policy", "Force writing Windows/macOS Chromium enterprise policies (managed endpoints only)", v => _forceBrowserPolicy = v is not null);
+			cmd.Add("force-browser-policy", "Force writing Windows/macOS Chromium enterprise policies (managed endpoints only)", v => { if (v is not null) { _forceBrowserPolicy = true; } });
+			cmd.Add("no-force-browser-policy", "Disable forced Windows/macOS Chromium enterprise policies", v => { if (v is not null) { _forceBrowserPolicy = false; } });
 		}
 
 		public PolicyCommandOptions SnapshotPolicyAndReset() {
@@ -440,6 +429,22 @@ internal static class CommandLineFactory {
 			return opts;
 		}
 
+		public ExportCommandOptions SnapshotExportAndReset(string? outputPath) {
+			var opts = new ExportCommandOptions {
+				OutputPath = outputPath,
+				Preset = _preset,
+				IncludeHkMo = _includeHkMo,
+				IncludeLocalCa = _includeLocalCa,
+				IncludeGlobalMalicious = _includeGlobalMalicious,
+				CodeSigning = _codeSigning,
+				IncludeExpired = _includeExpired,
+				Scope = _scope,
+				CatalogPath = _catalogPath
+			};
+			Reset();
+			return opts;
+		}
+
 		private void Reset() {
 			_preset = null;
 			_includeHkMo = null;
@@ -451,7 +456,7 @@ internal static class CommandLineFactory {
 			_targets.Clear();
 			_catalogPath = null;
 			_format = "text";
-			_forceBrowserPolicy = false;
+			_forceBrowserPolicy = null;
 		}
 	}
 }

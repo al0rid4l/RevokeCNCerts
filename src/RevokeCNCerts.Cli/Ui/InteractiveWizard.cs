@@ -48,14 +48,16 @@ internal sealed class WizardSelectionModel {
 			}
 		};
 
-	public DesiredPolicy ToDesiredPolicy() =>
-		new(
+	public DesiredPolicy ToDesiredPolicy() {
+		var defaults = ForPreset(Preset);
+		return new DesiredPolicy(
 			Preset: Preset,
-			IncludeHkMo: IncludeHkMo,
-			IncludeLocalCa: IncludeLocalCa,
-			IncludeGlobalMalicious: IncludeGlobalMalicious,
-			CodeSigning: CodeSigning,
-			IncludeExpired: IncludeExpired);
+			IncludeHkMo: IncludeHkMo == defaults.IncludeHkMo ? null : IncludeHkMo,
+			IncludeLocalCa: IncludeLocalCa == defaults.IncludeLocalCa ? null : IncludeLocalCa,
+			IncludeGlobalMalicious: IncludeGlobalMalicious == defaults.IncludeGlobalMalicious ? null : IncludeGlobalMalicious,
+			CodeSigning: CodeSigning == defaults.CodeSigning ? null : CodeSigning,
+			IncludeExpired: IncludeExpired == defaults.IncludeExpired ? null : IncludeExpired);
+	}
 }
 
 internal sealed record WizardContext(
@@ -147,17 +149,17 @@ internal sealed class InteractiveWizard(CommandRunner runner) {
 
 		var previewBtn = new Button(new TextBlock("Preview Plan"));
 		previewBtn.ClickRouted += (_, _) => {
-			var sel = ReadSelection(presetSelect, hkMoCheck, localCaCheck, globalMaliciousCheck, expiredCheck, codeSigningSelect);
+			var policy = ReadSelection(presetSelect, hkMoCheck, localCaCheck, globalMaliciousCheck, expiredCheck, codeSigningSelect).ToDesiredPolicy();
 			var sw = new StringWriter();
 			var err = new StringWriter();
 			var previewRunner = new CommandRunner(runner.Services, sw, err);
 			_ = previewRunner.RunPlan(new PolicyCommandOptions {
-				Preset = sel.Preset,
-				IncludeHkMo = sel.IncludeHkMo,
-				IncludeLocalCa = sel.IncludeLocalCa,
-				IncludeGlobalMalicious = sel.IncludeGlobalMalicious,
-				CodeSigning = sel.CodeSigning,
-				IncludeExpired = sel.IncludeExpired,
+				Preset = policy.Preset,
+				IncludeHkMo = policy.IncludeHkMo,
+				IncludeLocalCa = policy.IncludeLocalCa,
+				IncludeGlobalMalicious = policy.IncludeGlobalMalicious,
+				CodeSigning = policy.CodeSigning,
+				IncludeExpired = policy.IncludeExpired,
 				Scope = context.EffectiveScope,
 				CatalogPath = context.CatalogPath
 			});

@@ -84,6 +84,78 @@ public sealed class CliCompletionAllowlistWizardTests : IDisposable {
 	}
 
 	[Fact]
+	public async Task ExplicitPresetResetsOldConfigOverridesAndNegationFlagsUndoSavedBooleans() {
+		var cnRoot = EphemeralCertFactory.CreateRootCa("CN=CN Root, C=CN");
+		var hkRoot = EphemeralCertFactory.CreateRootCa("CN=HK Root, C=HK");
+		var globalBad = EphemeralCertFactory.CreateRootCa("CN=DarkMatter Root, C=AE");
+		var bigTechCs = EphemeralCertFactory.CreateRootCa("CN=BigTech CS, C=CN");
+		var catalogDir = EphemeralCertFactory.WriteValidCatalogDirectory(
+			Path.Combine(_tempRoot, "cat-preset-reset"),
+			serial: 1,
+			[
+				(EphemeralCertFactory.CreateEntry("cn1", "CN Root", "CFCA", cnRoot, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High), cnRoot),
+				(EphemeralCertFactory.CreateEntry("hk1", "HK Root", "HKPost", hkRoot, CertRegion.HkMo, CertCategory.RootCa, CertSeverity.High), hkRoot),
+				(EphemeralCertFactory.CreateEntry("gm1", "DarkMatter Root", "DarkMatter", globalBad, CertRegion.GlobalMalicious, CertCategory.RootCa, CertSeverity.High), globalBad),
+				(EphemeralCertFactory.CreateEntry("cs1", "BigTech CS", "BigTech", bigTechCs, CertRegion.Cn, CertCategory.CodeSigning, CertSeverity.Medium, CodeSigningTier.BigTech, ["windows"]), bigTechCs)
+			],
+			[cnRoot, hkRoot, globalBad]);
+
+		var winStore = new WindowsStoreEngineTests.InMemoryWindowsCertificateStore();
+		var winAdapter = new WindowsOsAdapter(new WindowsStoreEngine(winStore, DisallowedOnlyCodeSigningPolicyProvider.Instance));
+		var env = CreateEnv([winAdapter], isElevated: true);
+		var app = CommandLineFactory.Create(env.Runner);
+
+		// 1. Save strict + explicit overrides + --force-browser-policy into config.json
+		Assert.Equal(ExitCodes.Ok, await app.RunAsync([
+			"apply", "--catalog", catalogDir, "--scope", "system",
+			"--preset", "strict", "--include-hk-mo", "--code-signing", "all",
+			"--force-browser-policy", "--yes"
+		]).ConfigureAwait(true));
+		var afterStrict = ConfigStore.LoadOrDefault(env.SysPaths.ConfigFile);
+		Assert.True(afterStrict.ForceBrowserPolicy);
+		Assert.Contains(bigTechCs.Sha256, winStore.ListDisallowedSha256(System.Security.Cryptography.X509Certificates.StoreLocation.LocalMachine));
+
+		// 2. Switching to --preset ca-only MUST clear stale code_signing=all & include_hk_mo=true!
+		Assert.Equal(ExitCodes.Ok, await app.RunAsync([
+			"apply", "--catalog", catalogDir, "--scope", "system",
+			"--preset", "ca-only", "--no-force-browser-policy", "--yes"
+		]).ConfigureAwait(true));
+		var afterCaOnly = ConfigStore.LoadOrDefault(env.SysPaths.ConfigFile);
+		Assert.Equal("ca-only", afterCaOnly.Policy.Preset);
+		Assert.Null(afterCaOnly.Policy.IncludeHkMo);
+		Assert.Null(afterCaOnly.Policy.CodeSigning);
+		Assert.False(afterCaOnly.ForceBrowserPolicy);
+
+		var blockedAfterCaOnly = winStore.ListDisallowedSha256(System.Security.Cryptography.X509Certificates.StoreLocation.LocalMachine);
+		Assert.Contains(cnRoot.Sha256, blockedAfterCaOnly);
+		Assert.Contains(globalBad.Sha256, blockedAfterCaOnly);
+		Assert.DoesNotContain(hkRoot.Sha256, blockedAfterCaOnly);
+		Assert.DoesNotContain(bigTechCs.Sha256, blockedAfterCaOnly);
+
+		// 3. Paired negation switches undo saved booleans without passing --preset, and export supports --no-global-malicious!
+		Assert.Equal(ExitCodes.Ok, await app.RunAsync([
+			"apply", "--catalog", catalogDir, "--scope", "system",
+			"--include-hk-mo", "--no-global-malicious", "--yes"
+		]).ConfigureAwait(true));
+		Assert.Equal(ExitCodes.Ok, await app.RunAsync([
+			"apply", "--catalog", catalogDir, "--scope", "system",
+			"--no-hk-mo", "--include-global-malicious", "--yes"
+		]).ConfigureAwait(true));
+		var afterToggle = ConfigStore.LoadOrDefault(env.SysPaths.ConfigFile);
+		Assert.False(afterToggle.Policy.IncludeHkMo);
+		Assert.True(afterToggle.Policy.IncludeGlobalMalicious);
+
+		var nixOut = Path.Combine(_tempRoot, "export-no-gm.nix");
+		Assert.Equal(ExitCodes.Ok, await app.RunAsync([
+			"export", "nixos", "--catalog", catalogDir, "--scope", "system",
+			"--preset", "ca-only", "--no-global-malicious", "--output", nixOut
+		]).ConfigureAwait(true));
+		var nixText = File.ReadAllText(nixOut, Encoding.UTF8);
+		Assert.Contains(cnRoot.Sha256, nixText, StringComparison.Ordinal);
+		Assert.DoesNotContain(globalBad.Sha256, nixText, StringComparison.Ordinal);
+	}
+
+	[Fact]
 	public async Task AllowlistCommandsAddListRemoveValidateSha256AndEnforceElevation() {
 		var envUnpriv = CreateEnv([], isElevated: false);
 		var appUnpriv = CommandLineFactory.Create(envUnpriv.Runner);

@@ -26,7 +26,7 @@ public sealed class InteractiveWizardTests : IDisposable {
 	}
 
 	[Fact]
-	public void SelectionModelConvertsToExpectedDesiredPolicy() {
+	public void SelectionModelConvertsToSparseDesiredPolicyKeepingOnlyNonDefaultOverrides() {
 		var model = new WizardSelectionModel {
 			Preset = "balanced",
 			IncludeHkMo = true,
@@ -38,9 +38,16 @@ public sealed class InteractiveWizardTests : IDisposable {
 		var policy = model.ToDesiredPolicy();
 		Assert.Equal("balanced", policy.Preset);
 		Assert.True(policy.IncludeHkMo);
-		Assert.False(policy.IncludeLocalCa);
-		Assert.Equal(CodeSigningMode.Intrusive, policy.CodeSigning);
-		Assert.False(policy.IncludeExpired);
+		Assert.Null(policy.IncludeLocalCa);
+		Assert.Null(policy.IncludeGlobalMalicious);
+		Assert.Null(policy.CodeSigning);
+		Assert.Null(policy.IncludeExpired);
+
+		var strictDefault = WizardSelectionModel.ForPreset("strict").ToDesiredPolicy();
+		Assert.Equal("strict", strictDefault.Preset);
+		Assert.Null(strictDefault.IncludeHkMo);
+		Assert.Null(strictDefault.IncludeLocalCa);
+		Assert.Null(strictDefault.CodeSigning);
 	}
 
 	[Fact]
