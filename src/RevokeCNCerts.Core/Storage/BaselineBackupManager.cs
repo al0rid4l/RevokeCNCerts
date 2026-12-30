@@ -126,6 +126,91 @@ public sealed class BaselineBackupManager(IFileOwnershipRestorer ownershipRestor
 		}
 	}
 
+	public void MigrateLegacyRecordsIfAbsent(
+		string sourceBaselineDir,
+		string destinationBaselineDir,
+		string adapterId,
+		string? instanceLocation,
+		bool destinationIsUserScope) {
+		if (string.Equals(Path.GetFullPath(sourceBaselineDir), Path.GetFullPath(destinationBaselineDir), StringComparison.OrdinalIgnoreCase)) {
+			return;
+		}
+
+		var sourceManifest = LoadManifest(sourceBaselineDir);
+		if (sourceManifest.Files.Count == 0) {
+			return;
+		}
+
+		var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+		string? fullLocation = null;
+		string? locationPrefix = null;
+		if (!string.IsNullOrWhiteSpace(instanceLocation)) {
+			try {
+				fullLocation = Path.GetFullPath(instanceLocation);
+				locationPrefix = fullLocation.EndsWith(Path.DirectorySeparatorChar)
+					? fullLocation
+					: fullLocation + Path.DirectorySeparatorChar;
+			}
+			catch (ArgumentException) {
+				fullLocation = null;
+			}
+		}
+
+		var matchedKeys = new List<string>();
+		foreach (var (key, rec) in sourceManifest.Files) {
+			if (!string.Equals(rec.AdapterId, adapterId, StringComparison.Ordinal)) {
+				continue;
+			}
+
+			if (fullLocation is not null
+				&& !string.Equals(rec.TargetPath, fullLocation, pathComparison)
+				&& !(locationPrefix is not null && rec.TargetPath.StartsWith(locationPrefix, pathComparison))) {
+				continue;
+			}
+
+			matchedKeys.Add(key);
+		}
+
+		if (matchedKeys.Count == 0) {
+			return;
+		}
+
+		var destManifest = LoadManifest(destinationBaselineDir);
+		var destFiles = new Dictionary<string, BaselineFileRecord>(destManifest.Files, StringComparer.Ordinal);
+		var srcFiles = new Dictionary<string, BaselineFileRecord>(sourceManifest.Files, StringComparer.Ordinal);
+		var destChanged = false;
+		var srcChanged = false;
+
+		foreach (var key in matchedKeys) {
+			var rec = sourceManifest.Files[key];
+			var srcBak = Path.Combine(sourceBaselineDir, rec.BackupFileName);
+			if (!destFiles.ContainsKey(key) && File.Exists(srcBak)) {
+				FileOwnershipHelper.EnsureUserDirectoryOwned(destinationBaselineDir, ownershipRestorer, destinationIsUserScope);
+				var destBak = Path.Combine(destinationBaselineDir, rec.BackupFileName);
+				File.Copy(srcBak, destBak, overwrite: true);
+				if (destinationIsUserScope) {
+					ownershipRestorer.RestoreUserOwnershipIfSudo(destBak);
+				}
+
+				destFiles[key] = rec;
+				destChanged = true;
+			}
+
+			if (destFiles.ContainsKey(key)) {
+				srcFiles.Remove(key);
+				srcChanged = true;
+			}
+		}
+
+		if (destChanged) {
+			SaveManifest(destinationBaselineDir, new BaselineManifest(destManifest.SchemaVersion, destFiles), destinationIsUserScope);
+		}
+
+		if (srcChanged) {
+			SaveManifest(sourceBaselineDir, new BaselineManifest(sourceManifest.SchemaVersion, srcFiles), isUserScope: false);
+		}
+	}
+
 	private void SaveManifest(string baselineDir, BaselineManifest manifest, bool isUserScope) {
 		var manifestPath = Path.Combine(baselineDir, ManifestFileName);
 		var json = JsonSerializer.Serialize(manifest, CoreJsonContext.Default.BaselineManifest);

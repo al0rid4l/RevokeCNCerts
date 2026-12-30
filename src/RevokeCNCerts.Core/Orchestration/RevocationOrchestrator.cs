@@ -22,6 +22,13 @@ public sealed record ApplySummary(
 	IReadOnlyList<ApplyResult> Results,
 	OwnedLedger UpdatedLedger);
 
+public sealed record ScopedApplySummary(
+	ApplySummary Summary,
+	OwnedLedger UpdatedSystemLedger,
+	OwnedLedger UpdatedUserLedger,
+	bool SystemLedgerTouched,
+	bool UserLedgerTouched);
+
 public sealed record VerifySummary(
 	int CatalogSerial,
 	string Platform,
@@ -77,6 +84,17 @@ public sealed class RevocationOrchestrator(
 		TargetScope requestedScope,
 		OwnedLedger currentLedger,
 		IReadOnlySet<string>? targetFilter = null,
+		IReadOnlySet<string>? disabledAdapters = null) =>
+		PlanScoped(catalog, policy, allowlist, requestedScope, currentLedger, currentLedger, targetFilter, disabledAdapters);
+
+	public PlanSummary PlanScoped(
+		LoadedCatalog catalog,
+		DesiredPolicy policy,
+		AllowlistConfig allowlist,
+		TargetScope requestedScope,
+		OwnedLedger systemLedger,
+		OwnedLedger userLedger,
+		IReadOnlySet<string>? targetFilter = null,
 		IReadOnlySet<string>? disabledAdapters = null) {
 		var desired = RevocationSelector.Select(catalog, policy, allowlist, _platformKey, _clock());
 		var plans = new List<TargetPlan>();
@@ -84,9 +102,7 @@ public sealed class RevocationOrchestrator(
 		foreach (var adapter in FilterAdapters(targetFilter, disabledAdapters)) {
 			foreach (var instance in adapter.Detect(requestedScope)) {
 				var key = OwnedLedger.MakeKey(instance.AdapterId, instance.InstanceId);
-				var owned = currentLedger.Adapters.TryGetValue(key, out var existing)
-					? existing
-					: AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId);
+				var owned = ResolveOwnedEntry(instance, key, systemLedger.Adapters, userLedger.Adapters);
 				plans.Add(adapter.Plan(instance, desired, owned) with { CatalogSerial = catalog.Index.Serial });
 			}
 		}
@@ -101,6 +117,29 @@ public sealed class RevocationOrchestrator(
 		TargetScope requestedScope,
 		OwnedLedger currentLedger,
 		string baselineDir,
+		IReadOnlySet<string>? targetFilter = null,
+		IReadOnlySet<string>? disabledAdapters = null) =>
+		ApplyScoped(
+			catalog,
+			policy,
+			allowlist,
+			requestedScope,
+			currentLedger,
+			currentLedger,
+			baselineDir,
+			baselineDir,
+			targetFilter,
+			disabledAdapters).Summary;
+
+	public ScopedApplySummary ApplyScoped(
+		LoadedCatalog catalog,
+		DesiredPolicy policy,
+		AllowlistConfig allowlist,
+		TargetScope requestedScope,
+		OwnedLedger systemLedger,
+		OwnedLedger userLedger,
+		string systemBaselineDir,
+		string userBaselineDir,
 		IReadOnlySet<string>? targetFilter = null,
 		IReadOnlySet<string>? disabledAdapters = null) {
 		var isElevated = privilegeChecker.IsElevated();
@@ -128,7 +167,14 @@ public sealed class RevocationOrchestrator(
 			}
 		}
 
-		var updatedAdapters = new Dictionary<string, AdapterLedgerEntry>(currentLedger.Adapters, StringComparer.Ordinal);
+		var sameLedgerStore = ReferenceEquals(systemLedger, userLedger)
+			&& string.Equals(Path.GetFullPath(systemBaselineDir), Path.GetFullPath(userBaselineDir), StringComparison.OrdinalIgnoreCase);
+		var updatedSystemAdapters = new Dictionary<string, AdapterLedgerEntry>(systemLedger.Adapters, StringComparer.Ordinal);
+		var updatedUserAdapters = sameLedgerStore
+			? updatedSystemAdapters
+			: new Dictionary<string, AdapterLedgerEntry>(userLedger.Adapters, StringComparer.Ordinal);
+		var systemTouched = false;
+		var userTouched = false;
 		var results = new List<ApplyResult>(workItems.Count);
 		var hasFailures = false;
 
@@ -138,18 +184,39 @@ public sealed class RevocationOrchestrator(
 				continue;
 			}
 
+			var isUserInstance = instance.Scope == TargetScope.User;
 			var key = OwnedLedger.MakeKey(instance.AdapterId, instance.InstanceId);
-			var owned = updatedAdapters.TryGetValue(key, out var existing)
-				? existing
-				: AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId, instance.Scope);
+			var hasLegacySystemUserEntry = !sameLedgerStore && isUserInstance && updatedSystemAdapters.ContainsKey(key);
+			var owned = ResolveOwnedEntry(instance, key, updatedSystemAdapters, updatedUserAdapters);
+			var targetBaselineDir = isUserInstance ? userBaselineDir : systemBaselineDir;
 
 			try {
+				if (hasLegacySystemUserEntry) {
+					baselineBackup.MigrateLegacyRecordsIfAbsent(
+						systemBaselineDir,
+						userBaselineDir,
+						instance.AdapterId,
+						instance.Location,
+						destinationIsUserScope: true);
+				}
+
 				var plan = adapter.Plan(instance, desired, owned) with { CatalogSerial = catalog.Index.Serial };
-				var applyResult = adapter.Apply(plan, entriesBySha, baselineBackup, baselineDir, owned);
+				var applyResult = adapter.Apply(plan, entriesBySha, baselineBackup, targetBaselineDir, owned);
 				results.Add(applyResult);
 
 				if (applyResult.Succeeded) {
-					updatedAdapters[key] = MergeLedgerEntry(owned, applyResult, instance.Scope);
+					var merged = MergeLedgerEntry(owned, applyResult, instance.Scope);
+					if (isUserInstance) {
+						updatedUserAdapters[key] = merged;
+						userTouched = true;
+						if (hasLegacySystemUserEntry && updatedSystemAdapters.Remove(key)) {
+							systemTouched = true;
+						}
+					}
+					else {
+						updatedSystemAdapters[key] = merged;
+						systemTouched = true;
+					}
 				}
 				else {
 					hasFailures = true;
@@ -181,13 +248,31 @@ public sealed class RevocationOrchestrator(
 			}
 		}
 
-		var updatedLedger = new OwnedLedger(
-			SchemaVersion: currentLedger.SchemaVersion,
-			LastCatalogSerial: catalog.Index.Serial,
-			LastSyncAt: _clock(),
-			Adapters: updatedAdapters);
+		var now = _clock();
+		var updatedSystemLedger = systemTouched
+			? new OwnedLedger(systemLedger.SchemaVersion, catalog.Index.Serial, now, updatedSystemAdapters)
+			: systemLedger;
+		var updatedUserLedger = sameLedgerStore
+			? updatedSystemLedger
+			: (userTouched
+				? new OwnedLedger(userLedger.SchemaVersion, catalog.Index.Serial, now, updatedUserAdapters)
+				: userLedger);
 
-		return new ApplySummary(catalog.Index.Serial, _platformKey, requestedScope, hasFailures, results, updatedLedger);
+		var combinedAdapters = new Dictionary<string, AdapterLedgerEntry>(updatedSystemAdapters, StringComparer.Ordinal);
+		if (!sameLedgerStore) {
+			foreach (var (k, v) in updatedUserAdapters) {
+				combinedAdapters[k] = v;
+			}
+		}
+
+		var combinedLedger = new OwnedLedger(
+			SchemaVersion: systemLedger.SchemaVersion,
+			LastCatalogSerial: catalog.Index.Serial,
+			LastSyncAt: now,
+			Adapters: combinedAdapters);
+
+		var summary = new ApplySummary(catalog.Index.Serial, _platformKey, requestedScope, hasFailures, results, combinedLedger);
+		return new ScopedApplySummary(summary, updatedSystemLedger, updatedUserLedger, systemTouched, userTouched);
 	}
 
 	public VerifySummary Verify(
@@ -348,6 +433,28 @@ public sealed class RevocationOrchestrator(
 
 	private static bool RequiresElevation(TargetScope scope) =>
 		scope is TargetScope.System or TargetScope.All;
+
+	private static AdapterLedgerEntry ResolveOwnedEntry(
+		TargetInstance instance,
+		string key,
+		IReadOnlyDictionary<string, AdapterLedgerEntry> systemAdapters,
+		IReadOnlyDictionary<string, AdapterLedgerEntry> userAdapters) {
+		if (instance.Scope == TargetScope.User) {
+			if (userAdapters.TryGetValue(key, out var userEntry)) {
+				return userEntry;
+			}
+
+			if (systemAdapters.TryGetValue(key, out var legacySystemEntry)) {
+				return legacySystemEntry;
+			}
+
+			return AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId, TargetScope.User);
+		}
+
+		return systemAdapters.TryGetValue(key, out var systemEntry)
+			? systemEntry
+			: AdapterLedgerEntry.Empty(instance.AdapterId, instance.InstanceId, instance.Scope);
+	}
 
 	private static AdapterLedgerEntry MergeLedgerEntry(AdapterLedgerEntry previous, ApplyResult result, TargetScope instanceScope) {
 		var ownedSet = new HashSet<string>(previous.OwnedSha256, StringComparer.OrdinalIgnoreCase);

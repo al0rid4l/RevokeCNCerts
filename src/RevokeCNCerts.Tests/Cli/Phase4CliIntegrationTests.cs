@@ -138,11 +138,14 @@ public sealed class Phase4CliIntegrationTests : IDisposable {
 		Assert.Single(jvmEngine.ListTrustedCerts(jbCacerts));
 		Assert.True(File.Exists(sysPaths.ConfigFile));
 		Assert.True(File.Exists(sysPaths.StateFile));
-		var persistedLedger = StateLedgerStore.LoadOrEmpty(sysPaths.StateFile);
-		Assert.Contains(persistedLedger.Adapters.Values, static e => e.AdapterId == ThunderbirdAdapter.AdapterId);
-		Assert.Contains(persistedLedger.Adapters.Values, static e => e.AdapterId == GitAdapter.AdapterId);
-		Assert.Contains(persistedLedger.Adapters.Values, static e => e.AdapterId == Msys2Adapter.AdapterId);
-		Assert.Contains(persistedLedger.Adapters.Values, static e => e.AdapterId == JetBrainsAdapter.AdapterId);
+		Assert.True(File.Exists(usrPaths.StateFile));
+		var persistedSysLedger = StateLedgerStore.LoadOrEmpty(sysPaths.StateFile);
+		var persistedUsrLedger = StateLedgerStore.LoadOrEmpty(usrPaths.StateFile);
+		Assert.Contains(persistedSysLedger.Adapters.Values, static e => e.AdapterId == GitAdapter.AdapterId && e.Scope == TargetScope.System);
+		Assert.Contains(persistedSysLedger.Adapters.Values, static e => e.AdapterId == Msys2Adapter.AdapterId && e.Scope == TargetScope.System);
+		Assert.DoesNotContain(persistedSysLedger.Adapters.Values, static e => e.AdapterId == ThunderbirdAdapter.AdapterId);
+		Assert.Contains(persistedUsrLedger.Adapters.Values, static e => e.AdapterId == ThunderbirdAdapter.AdapterId && e.Scope == TargetScope.User);
+		Assert.Contains(persistedUsrLedger.Adapters.Values, static e => e.AdapterId == JetBrainsAdapter.AdapterId && e.Scope == TargetScope.User);
 
 		// Phase C: verify -> MUST be compliant (0)!
 		var verifyExit = runner.RunVerify(new VerifyCommandOptions {

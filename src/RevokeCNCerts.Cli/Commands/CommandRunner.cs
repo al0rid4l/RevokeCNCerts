@@ -28,7 +28,15 @@ internal sealed class CommandRunner(
 	public int RunPlan(PolicyCommandOptions options) =>
 		ExecuteCommand(() => {
 			var ctx = LoadPolicyExecutionContext(options);
-			var summary = services.Orchestrator.Plan(ctx.Catalog, ctx.Policy, ctx.Allowlist, ctx.Scope, ctx.Ledger, ctx.TargetFilter, ctx.Disabled);
+			var summary = services.Orchestrator.PlanScoped(
+				ctx.Catalog,
+				ctx.Policy,
+				ctx.Allowlist,
+				ctx.Scope,
+				ctx.SystemLedger,
+				ctx.UserLedger,
+				ctx.TargetFilter,
+				ctx.Disabled);
 			if (IsJson(options.Format)) {
 				stdOut.WriteLine(JsonSerializer.Serialize(summary, CoreJsonContext.Default.PlanSummary));
 			}
@@ -60,7 +68,15 @@ internal sealed class CommandRunner(
 					return Fail("Refusing non-interactive apply without --yes. Run 'revokecncerts plan' to review changes, then re-run with --yes.");
 				}
 
-				var preview = services.Orchestrator.Plan(ctx.Catalog, ctx.Policy, ctx.Allowlist, ctx.Scope, ctx.Ledger, ctx.TargetFilter, ctx.Disabled);
+				var preview = services.Orchestrator.PlanScoped(
+					ctx.Catalog,
+					ctx.Policy,
+					ctx.Allowlist,
+					ctx.Scope,
+					ctx.SystemLedger,
+					ctx.UserLedger,
+					ctx.TargetFilter,
+					ctx.Disabled);
 				stdOut.WriteLine($"Planned changes (catalog serial {preview.CatalogSerial}, scope {ctx.Scope}, {preview.Plans.Count} target(s)):");
 				foreach (var p in preview.Plans) {
 					stdOut.WriteLine($"  - {p.Instance.DisplayName}: +{p.ToAddSha256.Count} add, -{p.ToRemoveSha256.Count} remove, !{p.UnsupportedSha256.Count} unsupported");
@@ -76,17 +92,20 @@ internal sealed class CommandRunner(
 			}
 
 			var isUserScope = ctx.Scope == TargetScope.User;
-			var summary = services.Orchestrator.Apply(
+			var scoped = services.Orchestrator.ApplyScoped(
 				ctx.Catalog,
 				ctx.Policy,
 				ctx.Allowlist,
 				ctx.Scope,
-				ctx.Ledger,
-				ctx.Paths.BaselineDir,
+				ctx.SystemLedger,
+				ctx.UserLedger,
+				services.SystemPaths.BaselineDir,
+				services.UserPaths.BaselineDir,
 				ctx.TargetFilter,
 				ctx.Disabled);
+			var summary = scoped.Summary;
 
-			services.StateLedgerStore.Save(ctx.Paths.StateFile, summary.UpdatedLedger, isUserScope);
+			SaveScopedLedgers(ctx.Scope, scoped);
 
 			if (!summary.HasFailures && !options.NoSave) {
 				var updatedConfig = ctx.Config with {
@@ -127,24 +146,27 @@ internal sealed class CommandRunner(
 		}
 
 		return ExecuteCommand(() => {
-			var isUserScope = scope == TargetScope.User;
-			var (config, paths, allowlist) = LoadPolicyContext(scope);
+			var (config, _, allowlist) = LoadPolicyContext(scope);
 			ApplyBrowserPolicySetting(config.ForceBrowserPolicy);
 			var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
-			var ledger = StateLedgerStore.LoadOrEmpty(paths.StateFile);
+			var sysLedger = StateLedgerStore.LoadOrEmpty(services.SystemPaths.StateFile);
+			var usrLedger = StateLedgerStore.LoadOrEmpty(services.UserPaths.StateFile);
 			var disabled = ToSet(config.DisabledAdapters);
 
-			var summary = services.Orchestrator.Apply(
+			var scoped = services.Orchestrator.ApplyScoped(
 				catalog,
 				config.Policy,
 				allowlist,
 				scope,
-				ledger,
-				paths.BaselineDir,
+				sysLedger,
+				usrLedger,
+				services.SystemPaths.BaselineDir,
+				services.UserPaths.BaselineDir,
 				targetFilter: null,
 				disabledAdapters: disabled);
+			var summary = scoped.Summary;
 
-			services.StateLedgerStore.Save(paths.StateFile, summary.UpdatedLedger, isUserScope);
+			SaveScopedLedgers(scope, scoped);
 
 			if (!options.Quiet) {
 				stdOut.WriteLine($"Sync completed (catalog serial {summary.CatalogSerial}, failures: {summary.HasFailures}).");
@@ -209,6 +231,20 @@ internal sealed class CommandRunner(
 
 			var totalRestored = 0;
 			var allErrors = new List<string>();
+			var handledUserKeys = new HashSet<string>(StringComparer.Ordinal);
+
+			if (scope is TargetScope.User or TargetScope.All) {
+				var usrLedger = StateLedgerStore.LoadOrEmpty(services.UserPaths.StateFile);
+				if (usrLedger.Adapters.Count > 0) {
+					var usrSummary = services.Orchestrator.Restore(TargetScope.User, usrLedger, services.UserPaths.BaselineDir, options.RawBaseline, options.Force);
+					services.StateLedgerStore.Save(services.UserPaths.StateFile, usrSummary.UpdatedLedger, isUserScope: true);
+					totalRestored += usrSummary.RestoredAdapterKeys.Count;
+					allErrors.AddRange(usrSummary.Errors);
+					foreach (var key in usrLedger.Adapters.Keys) {
+						handledUserKeys.Add(key);
+					}
+				}
+			}
 
 			if (scope is TargetScope.System or TargetScope.All || services.PrivilegeChecker.IsElevated()) {
 				var sysLedger = StateLedgerStore.LoadOrEmpty(services.SystemPaths.StateFile);
@@ -218,24 +254,28 @@ internal sealed class CommandRunner(
 						string.Equals(e.AdapterId, "browser-chromium", StringComparison.Ordinal)
 						&& e.OwnedSha256.Count > 0);
 				ApplyBrowserPolicySetting(hadForcedChromium);
-				if (sysLedger.Adapters.Count > 0) {
-					var sysSummary = services.Orchestrator.Restore(scope, sysLedger, services.SystemPaths.BaselineDir, options.RawBaseline, options.Force);
-					if (sysSummary.RestoredAdapterKeys.Count > 0 || sysSummary.HasFailures) {
+
+				// Avoid double-restoring keys already managed in the user ledger (e.g., migrated legacy v0.1.0-v0.1.2 entries).
+				var dedupedSysAdapters = new Dictionary<string, AdapterLedgerEntry>(sysLedger.Adapters, StringComparer.Ordinal);
+				var removedDupes = false;
+				foreach (var key in handledUserKeys) {
+					if (dedupedSysAdapters.Remove(key)) {
+						removedDupes = true;
+					}
+				}
+
+				var effectiveSysLedger = removedDupes ? sysLedger with { Adapters = dedupedSysAdapters } : sysLedger;
+				if (effectiveSysLedger.Adapters.Count > 0) {
+					var sysSummary = services.Orchestrator.Restore(scope, effectiveSysLedger, services.SystemPaths.BaselineDir, options.RawBaseline, options.Force);
+					if (sysSummary.RestoredAdapterKeys.Count > 0 || sysSummary.HasFailures || removedDupes) {
 						services.StateLedgerStore.Save(services.SystemPaths.StateFile, sysSummary.UpdatedLedger, isUserScope: false);
 					}
 
 					totalRestored += sysSummary.RestoredAdapterKeys.Count;
 					allErrors.AddRange(sysSummary.Errors);
 				}
-			}
-
-			if (scope is TargetScope.User or TargetScope.All) {
-				var usrLedger = StateLedgerStore.LoadOrEmpty(services.UserPaths.StateFile);
-				if (usrLedger.Adapters.Count > 0) {
-					var usrSummary = services.Orchestrator.Restore(TargetScope.User, usrLedger, services.UserPaths.BaselineDir, options.RawBaseline, options.Force);
-					services.StateLedgerStore.Save(services.UserPaths.StateFile, usrSummary.UpdatedLedger, isUserScope: true);
-					totalRestored += usrSummary.RestoredAdapterKeys.Count;
-					allErrors.AddRange(usrSummary.Errors);
+				else if (removedDupes) {
+					services.StateLedgerStore.Save(services.SystemPaths.StateFile, effectiveSysLedger, isUserScope: false);
 				}
 			}
 
@@ -599,6 +639,32 @@ internal sealed class CommandRunner(
 		return false;
 	}
 
+	private void SaveScopedLedgers(TargetScope requestedScope, ScopedApplySummary scoped) {
+		var savedAny = false;
+		if (scoped.SystemLedgerTouched) {
+			services.StateLedgerStore.Save(services.SystemPaths.StateFile, scoped.UpdatedSystemLedger, isUserScope: false);
+			savedAny = true;
+		}
+
+		if (scoped.UserLedgerTouched) {
+			services.StateLedgerStore.Save(services.UserPaths.StateFile, scoped.UpdatedUserLedger, isUserScope: true);
+			savedAny = true;
+		}
+
+		if (!savedAny) {
+			var isUserScope = requestedScope == TargetScope.User;
+			var paths = isUserScope ? services.UserPaths : services.SystemPaths;
+			var fallbackLedger = isUserScope ? scoped.UpdatedUserLedger : scoped.UpdatedSystemLedger;
+			services.StateLedgerStore.Save(
+				paths.StateFile,
+				fallbackLedger with {
+					LastCatalogSerial = scoped.Summary.CatalogSerial,
+					LastSyncAt = scoped.Summary.UpdatedLedger.LastSyncAt
+				},
+				isUserScope);
+		}
+	}
+
 	private PolicyExecutionContext LoadPolicyExecutionContext(
 		PolicyCommandOptions options,
 		TargetScope? scopeOverride = null,
@@ -608,7 +674,8 @@ internal sealed class CommandRunner(
 		ApplyBrowserPolicySetting(options.ForceBrowserPolicy || config.ForceBrowserPolicy);
 		var policy = MergePolicy(config.Policy, options);
 		var catalog = ResolveCatalog(options.CatalogPath, config.CatalogPath);
-		var ledger = loadLedger ? StateLedgerStore.LoadOrEmpty(paths.StateFile) : OwnedLedger.Empty;
+		var sysLedger = loadLedger ? StateLedgerStore.LoadOrEmpty(services.SystemPaths.StateFile) : OwnedLedger.Empty;
+		var usrLedger = loadLedger ? StateLedgerStore.LoadOrEmpty(services.UserPaths.StateFile) : OwnedLedger.Empty;
 		return new PolicyExecutionContext(
 			scope,
 			config,
@@ -616,7 +683,8 @@ internal sealed class CommandRunner(
 			allowlist,
 			policy,
 			catalog,
-			ledger,
+			sysLedger,
+			usrLedger,
 			ToSet(options.Targets),
 			ToSet(config.DisabledAdapters));
 	}
@@ -705,7 +773,8 @@ internal sealed class CommandRunner(
 		AllowlistConfig Allowlist,
 		DesiredPolicy Policy,
 		LoadedCatalog Catalog,
-		OwnedLedger Ledger,
+		OwnedLedger SystemLedger,
+		OwnedLedger UserLedger,
 		HashSet<string>? TargetFilter,
 		HashSet<string>? Disabled);
 }
