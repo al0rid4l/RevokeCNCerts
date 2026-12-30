@@ -14,6 +14,7 @@ public sealed class DenoAdapter(
 	private const string VarDenoCaStore = "DENO_TLS_CA_STORE";
 	private const string ExpectedValue = "system";
 	private const string ArchiveDenoKey = "env:DENO_TLS_CA_STORE";
+	private const string ArchiveOwnedDenoKey = "env-owned:DENO_TLS_CA_STORE";
 
 	public string Id => AdapterId;
 	public TargetCategory Category => TargetCategory.Runtime;
@@ -60,12 +61,15 @@ public sealed class DenoAdapter(
 		var scope = plan.Instance.Scope;
 		var current = envVarEngine.GetScopeValue(VarDenoCaStore, scope);
 		if (string.Equals(current?.Trim(), ExpectedValue, StringComparison.OrdinalIgnoreCase)) {
-			return new ApplyResult(plan.Instance, true, [], [], []);
+			return new ApplyResult(plan.Instance, true, plan.ToAddSha256, plan.ToRemoveSha256, []);
 		}
 
 		var archived = new List<ArchivedCert>();
 		if (!string.IsNullOrWhiteSpace(current)) {
 			RuntimeEnvAdapterHelper.ArchiveTextIfAbsent(archived, owned, ArchiveDenoKey, current);
+		}
+		else {
+			RuntimeEnvAdapterHelper.ArchiveTextIfAbsent(archived, owned, ArchiveOwnedDenoKey, "owned");
 		}
 
 		envVarEngine.SetManagedVar(VarDenoCaStore, ExpectedValue, scope);
@@ -124,6 +128,11 @@ public sealed class DenoAdapter(
 		bool rawBaseline,
 		bool force) {
 		var scope = owned.Scope ?? instance.Scope;
+		if (!RuntimeEnvAdapterHelper.HasArchive(owned, ArchiveDenoKey)
+			&& !RuntimeEnvAdapterHelper.HasArchive(owned, ArchiveOwnedDenoKey)) {
+			return;
+		}
+
 		RuntimeEnvAdapterHelper.RestoreOrRemoveManagedVar(envVarEngine, owned, ArchiveDenoKey, VarDenoCaStore, ExpectedValue, scope);
 	}
 }

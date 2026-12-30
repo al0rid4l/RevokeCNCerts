@@ -148,8 +148,75 @@ public sealed class MutatingRuntimeAdaptersTests : IDisposable {
 		winStore.AddToDisallowed(StoreLocation.LocalMachine, cross.RawDer);
 		Assert.Equal(VerifyStatus.Protected, adapter.Verify(inst, desired).Status);
 
-		adapter.Restore(inst, new AdapterLedgerEntry(adapter.Id, inst.InstanceId, apply.AddedSha256, [], TargetScope.User), backup, Path.Combine(_tempRoot, "base-deno"), false, false);
+		adapter.Restore(inst, new AdapterLedgerEntry(adapter.Id, inst.InstanceId, apply.AddedSha256, apply.ArchivedCerts, TargetScope.User), backup, Path.Combine(_tempRoot, "base-deno"), false, false);
 		Assert.Null(envEngine.GetEffectiveValue("DENO_TLS_CA_STORE", TargetScope.User));
+	}
+
+	[Fact]
+	public void DenoAdapterPreservesPreExistingSystemValueOnRestoreAndReconcilesRemovedEntries() {
+		var (_, cnRoot, cross, _, desired, bySha) = CreateFixtureCatalog();
+		var envStore = new InMemoryEnvironmentStore();
+		envStore.SetValue("DENO_TLS_CA_STORE", "system", TargetScope.User);
+		var envEngine = new EnvVarEngine(envStore);
+
+		var winStore = new WindowsStoreEngineTests.InMemoryWindowsCertificateStore();
+		var winEngine = new WindowsStoreEngine(winStore, DisallowedOnlyCodeSigningPolicyProvider.Instance);
+		var osChecker = new OsTrustInheritanceChecker(
+			winEngine,
+			new MacOsTrustEngine(new DummyProcessRunner()),
+			new LinuxPkiEngine(new DummyProcessRunner(), NoOpFileOwnershipRestorer.Instance),
+			platformOverride: "windows");
+
+		var adapter = new DenoAdapter(envEngine, osChecker, new FakeLocator("deno"));
+		var inst = Assert.Single(adapter.Detect(TargetScope.User));
+		var owned = AdapterLedgerEntry.Empty(adapter.Id, inst.InstanceId, TargetScope.User);
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+
+		// First apply when user already configured DENO_TLS_CA_STORE=system: records no ownership marker.
+		var apply1 = adapter.Apply(adapter.Plan(inst, desired, owned), bySha, backup, Path.Combine(_tempRoot, "base-deno-pre"), owned);
+		Assert.True(apply1.Succeeded);
+		Assert.Empty(apply1.ArchivedCerts);
+
+		// Subsequent reconciliation removing one cert must report it in RemovedSha256 so OwnedLedger stays accurate.
+		var ledgerAfter1 = new AdapterLedgerEntry(adapter.Id, inst.InstanceId, [cnRoot.Sha256, cross.Sha256], apply1.ArchivedCerts, TargetScope.User);
+		var reducedPlan = adapter.Plan(inst, [desired[0]], ledgerAfter1);
+		Assert.Equal([cross.Sha256], reducedPlan.ToRemoveSha256);
+		var apply2 = adapter.Apply(reducedPlan, bySha, backup, Path.Combine(_tempRoot, "base-deno-pre"), ledgerAfter1);
+		Assert.True(apply2.Succeeded);
+		Assert.Equal([cross.Sha256], apply2.RemovedSha256);
+
+		// Restore must NOT delete pre-existing user DENO_TLS_CA_STORE=system!
+		adapter.Restore(inst, ledgerAfter1, backup, Path.Combine(_tempRoot, "base-deno-pre"), false, false);
+		Assert.Equal("system", envEngine.GetEffectiveValue("DENO_TLS_CA_STORE", TargetScope.User));
+	}
+
+	[Fact]
+	public void NodeJsAdapterPreservesPreExistingUseOpenSslCaOnRestore() {
+		var (baseRootsPath, _, _, _, desired, bySha) = CreateFixtureCatalog();
+		var bundleCtx = new RuntimeBundleContext(
+			Path.Combine(_tempRoot, "sys-pre-node.pem"),
+			Path.Combine(_tempRoot, "usr-pre-node.pem")) {
+			ActiveBaseRootsPemPath = baseRootsPath
+		};
+
+		var envStore = new InMemoryEnvironmentStore();
+		envStore.SetValue("NODE_OPTIONS", "--max-old-space-size=4096 --use-openssl-ca", TargetScope.User);
+		var envEngine = new EnvVarEngine(envStore);
+		var bundleEngine = new CaBundleEngine(NoOpFileOwnershipRestorer.Instance);
+		var adapter = new NodeJsAdapter(envEngine, bundleEngine, bundleCtx, new FakeLocator("node"));
+
+		var inst = Assert.Single(adapter.Detect(TargetScope.User));
+		var owned = AdapterLedgerEntry.Empty(adapter.Id, inst.InstanceId, TargetScope.User);
+		var backup = new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance);
+
+		var apply = adapter.Apply(adapter.Plan(inst, desired, owned), bySha, backup, Path.Combine(_tempRoot, "base-node-pre"), owned);
+		Assert.True(apply.Succeeded);
+
+		adapter.Restore(inst, new AdapterLedgerEntry(adapter.Id, inst.InstanceId, apply.AddedSha256, apply.ArchivedCerts, TargetScope.User), backup, Path.Combine(_tempRoot, "base-node-pre"), false, false);
+		var optsAfterRestore = envEngine.GetEffectiveValue("NODE_OPTIONS", TargetScope.User);
+		Assert.Contains("--max-old-space-size=4096", optsAfterRestore ?? "", StringComparison.Ordinal);
+		Assert.Contains("--use-openssl-ca", optsAfterRestore ?? "", StringComparison.Ordinal);
+		Assert.Null(envEngine.GetEffectiveValue("SSL_CERT_FILE", TargetScope.User));
 	}
 
 	[Fact]

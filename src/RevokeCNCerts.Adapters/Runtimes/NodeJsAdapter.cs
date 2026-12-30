@@ -20,6 +20,7 @@ public sealed class NodeJsAdapter(
 	private const string FlagUseBundledCa = "--use-bundled-ca";
 	private const string ArchiveSslCertFileKey = "env:SSL_CERT_FILE";
 	private const string ArchiveRemovedFlagsKey = "env-flags:NODE_OPTIONS";
+	private const string ArchiveOwnedOpenSslFlagKey = "env-owned:NODE_OPTIONS:--use-openssl-ca";
 
 	public string Id => AdapterId;
 	public TargetCategory Category => TargetCategory.Runtime;
@@ -111,8 +112,13 @@ public sealed class NodeJsAdapter(
 			RuntimeEnvAdapterHelper.ArchiveTextIfAbsent(archived, owned, ArchiveSslCertFileKey, currentSslFile);
 		}
 
+		var hadOpenSslCa = EnvVarEngine.ContainsToken(currentNodeOpts, FlagUseOpenSslCa);
 		var isUserScope = scope == TargetScope.User;
 		_ = caBundleEngine.BuildFilteredBundle(baseRoots, desiredRevoked, bundlePath, isUserScope);
+
+		if (!hadOpenSslCa) {
+			RuntimeEnvAdapterHelper.ArchiveTextIfAbsent(archived, owned, ArchiveOwnedOpenSslFlagKey, "owned");
+		}
 
 		_ = envVarEngine.EnsureTokenInVar(VarNodeOptions, FlagUseOpenSslCa, scope);
 		envVarEngine.SetManagedVar(VarSslCertFile, bundlePath, scope);
@@ -228,7 +234,9 @@ public sealed class NodeJsAdapter(
 		bool force) {
 		var scope = owned.Scope ?? instance.Scope;
 		var bundlePath = instance.Location ?? bundleContext.GetBundlePath(scope);
-		_ = envVarEngine.RemoveTokenFromVar(VarNodeOptions, FlagUseOpenSslCa, scope);
+		if (RuntimeEnvAdapterHelper.HasArchive(owned, ArchiveOwnedOpenSslFlagKey)) {
+			_ = envVarEngine.RemoveTokenFromVar(VarNodeOptions, FlagUseOpenSslCa, scope);
+		}
 
 		var restoredFlags = RuntimeEnvAdapterHelper.TryReadArchiveText(owned, ArchiveRemovedFlagsKey);
 		if (!string.IsNullOrWhiteSpace(restoredFlags)) {

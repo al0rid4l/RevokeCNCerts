@@ -116,6 +116,18 @@ public sealed class CommandRunnerTests : IDisposable {
 	}
 
 	[Fact]
+	public void PartialFailureRestoreStillRemovesScheduledTaskToPreventResurrection() {
+		var env = CreateTestEnv(isElevated: true);
+		Assert.Equal(ExitCodes.Ok, env.Runner.RunApply(new ApplyCommandOptions { CatalogPath = _catalogDir, Scope = TargetScope.System, Yes = true }));
+		env.Adapter.FailOnRestore = true;
+
+		var restoreCode = env.Runner.RunRestore(new RestoreCommandOptions { Scope = TargetScope.System });
+		Assert.Equal(ExitCodes.Error, restoreCode);
+		Assert.Equal(1, env.Schedule.RemoveCallCount);
+		Assert.Contains("prevent policy resurrection", env.StdErr.ToString(), StringComparison.OrdinalIgnoreCase);
+	}
+
+	[Fact]
 	public void VerifyJsonWorksOnFreshPcAndReturnsZeroAfterApply() {
 		var env = CreateTestEnv(isElevated: true);
 		var freshCode = env.Runner.RunVerify(new VerifyCommandOptions { CatalogPath = _catalogDir, Format = "json" });
@@ -270,6 +282,7 @@ public sealed class CommandRunnerTests : IDisposable {
 
 	private sealed class InMemoryTargetAdapter : ITargetAdapter {
 		public HashSet<string> Store { get; } = new(StringComparer.OrdinalIgnoreCase);
+		public bool FailOnRestore { get; set; }
 		public string Id => "os-fake";
 		public TargetCategory Category => TargetCategory.Os;
 		public string DisplayName => "Fake OS Store";
@@ -320,6 +333,10 @@ public sealed class CommandRunnerTests : IDisposable {
 			string baselineDir,
 			bool rawBaseline,
 			bool force) {
+			if (FailOnRestore) {
+				throw new AdapterOperationException("Simulated locked profile during restore.");
+			}
+
 			foreach (var sha in owned.OwnedSha256) {
 				Store.Remove(sha);
 			}

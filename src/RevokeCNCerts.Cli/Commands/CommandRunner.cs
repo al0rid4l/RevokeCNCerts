@@ -244,12 +244,10 @@ internal sealed class CommandRunner(
 				stdErr.WriteLine($"Restore error: {err}");
 			}
 
-			if (allErrors.Count == 0) {
-				var schedStatus = services.ScheduleEngine.Remove(scope);
-				stdOut.WriteLine($"Scheduled sync cleanup ({schedStatus.Backend}): {schedStatus.Details ?? "removed"}");
-			}
-			else {
-				stdErr.WriteLine("Scheduled sync task was retained because restore reported errors; resolve errors and re-run restore.");
+			var schedStatus = services.ScheduleEngine.Remove(scope);
+			stdOut.WriteLine($"Scheduled sync cleanup ({schedStatus.Backend}): {schedStatus.Details ?? "removed"}");
+			if (allErrors.Count > 0) {
+				stdErr.WriteLine("Scheduled sync task was disabled to prevent policy resurrection; resolve the errors above and re-run restore to finish remaining targets.");
 			}
 
 			return allErrors.Count > 0 ? ExitCodes.Error : ExitCodes.Ok;
