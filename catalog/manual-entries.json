@@ -3141,7 +3141,7 @@
     "org": "WoSign CA Limited",
     "pem_file": "manual-certs/8babd167d57e6683795d11b804e3e5dcc3c605b96a02986bc20a0d7bbd01268c.pem",
     "region": "cn",
-    "category": "intermediate_ca",
+    "category": "cross_signed_ca",
     "severity": "high",
     "platforms": [
       "all"
@@ -3155,7 +3155,7 @@
     "org": "WoSign CA Limited",
     "pem_file": "manual-certs/b59e24efe2738fc05ad7845499a7ca8ba4571b754d95fd5f3e9353f1e3115083.pem",
     "region": "cn",
-    "category": "intermediate_ca",
+    "category": "cross_signed_ca",
     "severity": "high",
     "platforms": [
       "all"
