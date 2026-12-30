@@ -83,26 +83,26 @@ revokecncerts [全局选项] [子命令] [子命令选项]
 | 选项 | 说明 |
 | :--- | :--- |
 | `-h`, `-?`, `--help` | 显示命令帮助信息并退出 |
-| `--version` | 输出当前 CLI 版本号（`0.1.0`）并退出 |
+| `--version` | 输出当前 CLI 版本号并退出 |
 | `--interactive` | 启动交互式终端配置向导 |
 
 ### 通用策略参数与合法值说明
 
-`plan`、`apply` 与部分 `export` 命令共享以下正交策略参数。`--preset` 仅作为初始预设展开，所有其他维度均可独立覆盖组合：
+`plan`、`apply` 与 `export` 命令共享以下正交策略参数。显式传入 `--preset <val>` 时会以该预设作为干净初值（清空 `config.json` 中残留的旧正交覆写，仅叠加本次命令行同时传入的开关）；未传 `--preset` 时则在 `config.json` 当前策略上增量合并。所有布尔开关均提供成对正向/否定标志以便随时撤销：
 
 | 参数 | 支持的值 | 默认值 | 作用说明 |
 | :--- | :--- | :--- | :--- |
-| `--preset <val>` | `balanced`、`strict`、`ca-only` | `balanced` | 策略预设档位：<br>• `balanced`：中国大陆（`root_ca`/`cross_signed_ca`/`intermediate_ca`/`org_tls`）+ `global_malicious` + Windows `code_signing(intrusive)`<br>• `strict`：`cn` + `hk_mo` + `global_malicious` 全量（含 `local_ca` 与 Windows `code_signing(all)`）<br>• `ca-only`：仅 TLS/CA 信任链（`cn` + `global_malicious`），不拉黑代码签名（`code_signing=none`） |
-| `--include-hk-mo` | 开关（无需传值） | 依预设（`strict` 开启） | 额外纳入香港与澳门（`hk_mo`）CA 及机构证书 |
-| `--include-local-ca` | 开关（无需传值） | 依预设（`strict` 开启） | 额外纳入政企、银行及地方自签根 CA（`local_ca`，如 12306 SRCA 等） |
-| `--no-global-malicious` | 开关（无需传值） | 未指定时开启 | 排除非中国地区的已知恶意/MITM CA 分组（`global_malicious`，如 DarkMatter、Qaznet、Superfish 等） |
+| `--preset <val>` | `balanced`、`strict`、`ca-only` | `balanced` | 策略预设档位（显式传入时重置旧覆写）：<br>• `balanced`：中国大陆（`root_ca`/`cross_signed_ca`/`intermediate_ca`/`org_tls`）+ `global_malicious` + Windows `code_signing(intrusive)`<br>• `strict`：`cn` + `hk_mo` + `global_malicious` 全量（含 `local_ca` 与 Windows `code_signing(all)`）<br>• `ca-only`：仅 TLS/CA 信任链（`cn` + `global_malicious`），不拉黑代码签名（`code_signing=none`） |
+| `--include-hk-mo` / `--no-hk-mo` | 开关（无需传值） | 依预设（`strict` 开启） | 开启或关闭香港与澳门（`hk_mo`）CA 及机构证书分组 |
+| `--include-local-ca` / `--no-local-ca` | 开关（无需传值） | 依预设（`strict` 开启） | 开启或关闭政企、银行及地方自签根 CA（`local_ca`，如 12306 SRCA 等） |
+| `--include-global-malicious` / `--no-global-malicious` | 开关（无需传值） | 默认开启 | 开启或排除非中国地区的已知恶意/MITM CA 分组（`global_malicious`，如 DarkMatter、Qaznet、Superfish 等） |
 | `--code-signing <val>` | `none`、`intrusive`、`all` | 依预设（`balanced` 为 `intrusive`） | 仅 Windows 生效，控制 Authenticode 代码签名拉黑范围：<br>• `none`：不拉黑任何代码签名证书<br>• `intrusive`：仅拉黑高风险/流氓系软件代码签名<br>• `all`：拉黑 `intrusive` + 大型互联网厂商（`bigtech`）代码签名 |
-| `--include-expired` | 开关（无需传值） | 关闭 | 额外纳入已过期的 `medium`/`low` 级 TLS 证书（注：`code_signing`、`severity: high` 及 `global_malicious` 证书永不因过期跳过） |
-| `--scope <val>` | `all`、`system`、`user` | 提权时默认 `all`，非提权默认 `user` | 执行作用域：<br>• `all`：同时覆盖系统态与用户态目标（需管理员/root 权限）<br>• `system`：仅操作系统态目标（需管理员/root 权限；Windows 仅写 `LocalMachine\Disallowed`）<br>• `user`：仅操作用户态目标（无需提权；Windows 写 `CurrentUser\Disallowed`） |
+| `--include-expired` / `--no-expired` | 开关（无需传值） | 关闭 | 开启或关闭已过期的 `medium`/`low` 级 TLS 证书（注：`code_signing`、`severity: high` 及 `global_malicious` 证书永不因过期跳过） |
+| `--scope <val>` | `all`、`system`、`user` | 提权时默认 `all`，非提权默认 `user` | 执行作用域（账本与基线始终按目标实例自身作用域分区存放）：<br>• `all`：同时覆盖系统态与用户态目标（需管理员/root 权限）<br>• `system`：仅操作系统态目标（需管理员/root 权限；Windows 仅写 `LocalMachine\Disallowed`）<br>• `user`：仅操作用户态目标（无需提权；Windows 写 `CurrentUser\Disallowed`） |
 | `--target <id>` | 见下方 [适配器 ID 列表](#目标适配器-id-列表)（可重复指定） | 全部适用目标 | 将本次操作限定在指定的一个或多个适配器 ID，例如 `--target os-windows --target browser-firefox` |
 | `--catalog <path>` | 本地目录路径 | 自动解析最高 `serial` 目录 | 显式指定外置 `catalog/` 目录（最高优先级，覆盖 `config.json` 与自动发现） |
 | `--format <val>` | `text`、`json` | `text` | 输出格式：`text`（人类可读文本）或 `json`（结构化机器可读 JSON） |
-| `--force-browser-policy` | 开关（无需传值） | 关闭 | 强制在 Windows / macOS 上写入 Chromium 系浏览器企业托管策略（个人机默认不写以避免触发「由组织管理」提示，仅建议域控/MDM 受管机开启） |
+| `--force-browser-policy` / `--no-force-browser-policy` | 开关（无需传值） | 关闭 | 开启或关闭在 Windows / macOS 上强制写入 Chromium 系浏览器企业托管策略（个人机默认关闭以避免触发「由组织管理」提示，仅建议域控/MDM 受管机开启） |
 
 ---
 
@@ -113,10 +113,11 @@ revokecncerts [全局选项] [子命令] [子命令选项]
 在不修改任何系统或软件信任库的前提下，评估期望吊销集合与当前状态差异（新增、移除、已满足、不支持项）。
 
 ```bash
-revokecncerts plan [--preset balanced|strict|ca-only] [--include-hk-mo] [--include-local-ca] \
-  [--no-global-malicious] [--code-signing none|intrusive|all] [--include-expired] \
+revokecncerts plan [--preset balanced|strict|ca-only] [--include-hk-mo|--no-hk-mo] \
+  [--include-local-ca|--no-local-ca] [--include-global-malicious|--no-global-malicious] \
+  [--code-signing none|intrusive|all] [--include-expired|--no-expired] \
   [--scope all|system|user] [--target <id>...] [--catalog <path>] [--format text|json] \
-  [--force-browser-policy]
+  [--force-browser-policy|--no-force-browser-policy]
 ```
 
 #### 2. `apply` — 执行吊销与状态对账
@@ -170,7 +171,7 @@ revokecncerts verify [--format text|json] [--catalog <path>] [--target <id>...]
 
 #### 5. `restore` — 一键恢复初始态
 
-默认依据 `state.json` 归属账本执行**逻辑逆操作**（仅撤销本工具写入项、导回归档的 JVM 根证书，完整保留使用期间用户与系统的正常更新），并**自动检测并移除已注册的定时同步任务**。
+默认依据 `state.json` 归属账本执行**逻辑逆操作**（仅撤销本工具写入项、导回归档的 JVM 根证书，完整保留使用期间用户与系统的正常更新），并**无条件检测并移除对应作用域已注册的定时同步任务**（即便个别适配器因浏览器进程锁等原因暂时失败，也会先停用定时任务以防策略复活，并返回退出码 `1` 提示解决后重跑 `restore`）。
 
 ```bash
 revokecncerts restore [--raw-baseline] [--force] [--scope all|system|user]
@@ -240,13 +241,17 @@ revokecncerts schedule status  [--scope all|system|user]
 #### 9. `export` — 导出声明式模块与干净 CA Bundle
 
 ```bash
-# 导出 NixOS 声明式 .nix 模块（配置 security.pki / 过滤 cacert）
+# 导出 NixOS 声明式 .nix 模块（配置 security.pki / 过滤 cacert，支持完整策略筛选参数）
 revokecncerts export nixos [-o|--output <file>] [--preset balanced|strict|ca-only] \
-  [--include-hk-mo] [--include-local-ca] [--scope all|system|user] [--catalog <path>]
+  [--include-hk-mo|--no-hk-mo] [--include-local-ca|--no-local-ca] \
+  [--include-global-malicious|--no-global-malicious] [--code-signing none|intrusive|all] \
+  [--include-expired|--no-expired] [--scope all|system|user] [--catalog <path>]
 
 # 基于验签后的 base-roots.pem 减法生成干净 ca-bundle.pem
 revokecncerts export bundle [-o|--output <file>] [--preset balanced|strict|ca-only] \
-  [--include-hk-mo] [--include-local-ca] [--scope all|system|user] [--catalog <path>]
+  [--include-hk-mo|--no-hk-mo] [--include-local-ca|--no-local-ca] \
+  [--include-global-malicious|--no-global-malicious] [--code-signing none|intrusive|all] \
+  [--include-expired|--no-expired] [--scope all|system|user] [--catalog <path>]
 ```
 
 #### 10. `completion` — Shell 自动补全脚本生成
@@ -266,6 +271,14 @@ revokecncerts completion fish | source
 # PowerShell
 revokecncerts completion powershell | Out-String | Invoke-Expression
 ```
+
+---
+
+### 安全边界与使用须知
+
+- **Windows `Disallowed` 代码签名边界**：v1 不启用 WDAC/SRP，仅通过原生 `Disallowed` 证书库废除签名信任（会拦截内核驱动加载、令 `WinVerifyTrust` 失败并触发 UAC/SmartScreen/MSI/PowerShell 告警；但对无提权普通 `.exe`，若用户主动绕过 SmartScreen 告警，内核 `CreateProcess` 不会强行阻止进程启动）。
+- **Python 环境变量范围与 Node.js 全局 `SSL_CERT_FILE` 权衡**：`runtime-python` 仅写入 `REQUESTS_CA_BUNDLE` 与 `PIP_CERT`，有意不写入全局 `SSL_CERT_FILE` 以避免在未安装 Node.js 的机器上影响其他 OpenSSL 工具（因此纯 Python 环境下标准库 `ssl` / `urllib`、`httpx`、`aiohttp`、`uv` 不会消费 `REQUESTS_CA_BUNDLE`）；安装 Node.js 时，`runtime-nodejs` 因 `--use-openssl-ca` 刚需会设置 `SSL_CERT_FILE` 指向托管静态 `ca-bundle.pem`，请定期执行 `revokecncerts db update && revokecncerts sync` 以随最新 `base-roots.pem` 同步新晋公信根证书。
+- **原生 SQLite 伴随动态库**：独立原生二进制归档包含与 `revokecncerts` 同级的原生 SQLite 动态库（`e_sqlite3.dll` / `libe_sqlite3.so` / `libe_sqlite3.dylib`），解压或移动时请保持同目录存放。
 
 ---
 

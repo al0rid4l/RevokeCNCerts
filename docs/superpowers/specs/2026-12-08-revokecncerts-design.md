@@ -1,6 +1,6 @@
 # RevokeCNCerts 设计文档
 
-- **日期**：2026-12-08（2026-12-10 已按最终落地实现同步修订）
+- **日期**：2026-12-08（2026-12-30 已按复审决策同步修订）
 - **状态**：已全部实现并验证（Phase 1–4 均已合并至 `main`；配套词汇表见 [GLOSSARY.md](../../../GLOSSARY.md)，架构决策记录见 [docs/adr/](../../adr/)，实现踩坑复盘见 [lessons-learned.md](../../lessons-learned.md)）
 - **参考遗产**：RevokeChinaCerts（开发期参考目录已于全部阶段完成后按规范移除）
 
@@ -44,7 +44,7 @@
 
 ### 2.2 非目标（Non-Goals）
 1. **不在 macOS / Linux / NixOS 上通过 X.509 证书强行阻止客户端软件运行**：Unix 系软件不依赖 X.509 Authenticode 签名，证书吊销无法跨平台阻止二进制执行。
-2. **v1 不在 Windows 上实施内核级可执行文件强制拦截（WDAC / SRP / AppLocker）**：v1 仅使用原生 `Disallowed` 证书库废除签名信任（拦截驱动加载、触发 UAC/SmartScreen/MSI/PowerShell 签名告警），预留扩展接口供后续版本专项评估 WDAC 仅拒绝策略。
+2. **v1 不在 Windows 上实施内核级可执行文件强制拦截（WDAC / SRP / AppLocker）**：v1 仅使用原生 `Disallowed` 证书库废除签名信任（拦截内核驱动加载、使 `WinVerifyTrust` 失败并触发 UAC/SmartScreen/MSI/PowerShell 签名告警；对于无提权普通 `.exe`，若用户主动绕过 SmartScreen 告警，内核 `CreateProcess` 不会强行阻止进程启动），预留 `IWindowsCodeSigningPolicyProvider` 扩展接口供后续版本专项评估 WDAC 仅拒绝策略。
 3. **不引入 Linux eBPF 或 JA3/JA4 TLS 指纹拦截**：TLS 1.3 加密了服务端证书消息，内核网络 eBPF 看不到证书；TLS 指纹无法标识 CA 或软件厂商。
 4. **不引入 24/7 常驻高权限后台 Daemon**。
 5. **不拉黑台湾地区 CA（`C=TW`）**：明确信任并排除中华电信 `ePKI`、TWCA、台湾政府 GRCA 等台湾 CA。
@@ -72,9 +72,10 @@
 - **作用域与权限模型（`--scope`）** *(设计者工程决策)*：
   - 支持 `--scope all|system|user`：提权运行时默认 `all`，非提权运行时默认 `user`。
   - **Linux/macOS `sudo` 属主保护**：当以 root 权限且存在 `SUDO_USER` 环境变量运行时，所有用户态目标路径（Firefox/Thunderbird Profile、`~/.pki/nssdb`、用户态配置与 shell profile、`sdkman`/`mise`）均解析到 `SUDO_USER` 的主目录，并在写入后严格保持/还原 `SUDO_USER:SUDO_GID` 属主，严禁将用户文件写成 `root:root`。
-  - **系统态与用户态状态隔离**：
+  - **系统态与用户态状态隔离（按实例作用域严格分区）**：
     - 系统态：Windows `%ProgramData%\RevokeCNCerts\`；Linux/macOS 配置 `/etc/revokecncerts/config.json`（`0644` 只读可见），状态与备份 `/var/lib/revokecncerts/`（状态摘要可读，备份权限受控）。
     - 用户态：Windows `%LOCALAPPDATA%\RevokeCNCerts\`；Linux/macOS 配置 `~/.config/revokecncerts/config.json`，状态与备份 `~/.local/share/revokecncerts/`。
+    - **按 `TargetInstance.Scope` 路由账本与基线**：即便在提权 `--scope all` 模式下，所有 `TargetScope.System` 实例也始终读写系统态 `state.json` 与 `baseline/`，所有 `TargetScope.User` 实例（Firefox/Thunderbird/用户态 NSS/用户目录 JDK 等）始终读写用户态 `state.json` 与 `baseline/`（`sudo` 下统一还原 `SUDO_USER:SUDO_GID` 属主），并兼容自动迁移 `v0.1.0`–`v0.1.2` 遗留在系统态 `state.json` 中的用户实例记录，彻底杜绝跨作用域对账失效与基线污染。
     - 非提权执行 `verify` 时可同时只读核查系统态与用户态目标，无需强制提权。
   - **Windows `Disallowed` 写入规则**：提权/系统态仅写 `LocalMachine\Disallowed`（对全机所有用户生效，避免与 `CurrentUser` 重复）；`CurrentUser\Disallowed` 仅在 `--scope user` 非提权模式下使用。
 - **网络代理**：在线 `db update` 必须遵循标准环境变量（`HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`）并支持配置文件/命令行代理覆盖。
@@ -111,7 +112,7 @@
 | **`global_malicious`（其他国家已知恶意/MITM CA）** | 有明确历史 MITM 或严重安全黑历史的非中国 CA：阿联酋 DarkMatter / UAE Gov、哈萨克斯坦 Qaznet、土耳其 TÜRKTRUST、联想 Superfish、Blue Coat MITM 中间 CA 等。独立分组，不与 `cn` 混标。 | **纳入默认拉黑范围**（可独立关闭） |
 | **明确排除** | 台湾地区 CA（`C=TW`：中华电信 `ePKI`、TWCA、台湾政府 GRCA）。 | 永不纳入 |
 
-> *[设计者工程决策]* 初始证书库构建与持续同步策略（**含防交叉签名防线**）：通过仓库 `tools/` 下的 **.NET 11 File-Based C# 应用**（`tools/BuildCatalog.cs` + `tools/CcadbRules.cs` + `tools/GenerateSigningKey.cs`，零 Python、零外部 `openssl` CLI 依赖，直接复用 `RevokeCNCerts.Core`）抓取 **Mozilla CCADB 三份实时 PEM CSV 报告**（`IncludedCACertificateReportPEMCSV`、`RemovedCACertificateReportPEMCSV`、`PublicAllIntermediateCertsWithPEMCSV`）并支持 `--manual-entries` 合并手工补充清单，按 **ASN.1 DER Subject 国家（`CN`/`HK`/`MO`）+ CA Owner 词边界归属 + `spki_sha256` 同公钥关联** 三重规则命中，将每一张交叉签名证书（`cross_signed_ca`）作为独立 PEM 条目入库，防止仅拉黑自签名根证书后被 `Leaf → C_cross → 国际根 CA` 链绕过。
+> *[设计者工程决策]* 初始证书库构建与持续同步策略（**含防交叉签名防线**）：通过仓库 `tools/` 下的 **.NET 11 File-Based C# 应用**（`tools/BuildCatalog.cs` + `tools/CcadbRules.cs` + `tools/GenerateSigningKey.cs`，零 Python、零外部 `openssl` CLI 依赖，直接复用 `RevokeCNCerts.Core`）抓取 **Mozilla CCADB 三份实时 PEM CSV 报告**（`IncludedCACertificateReportPEMCSV`、`RemovedCACertificateReportPEMCSV`、`PublicAllIntermediateCertsWithPEMCSV`）并支持 `--manual-entries` 合并手工补充清单。构建流程**先建立全量目标自签名根的 `spki_sha256 -> (region, root_org)` 索引表**，再处理非自签名证书与同公钥关联：凡是非自签名且 `spki_sha256` 命中任一目标自签名根的证书，均统一归类为 `cross_signed_ca` 并将 `org` 规范化绑定为目标根 CA 的机构名（而非 CCADB 中间表记录的外国签发方 `CA Owner`），防止仅拉黑自签名根后被 `Leaf → C_cross → 国际根 CA` 链绕过，同时确保 `--org` 白名单对自签名根与其交叉签名证书语义一致。
 
 ### 5.2 外置目录结构、分发与解析优先级
 证书库完全外置于应用代码（二进制内不嵌入证书），线上默认托管在独立的滚动 GitHub Release 标签 `https://github.com/al0rid4l/RevokeCNCerts/releases/download/catalog-latest/`（与 CLI `v*` 发版彻底解耦，并设置 `--latest=false` 避免抢占 CLI 的 Latest 标签）。默认查找优先级：`--catalog <path>` 显式参数 → `config.json` 指定的 `catalog_path` → 自动在「系统数据目录 / 用户数据目录 / 程序同级目录」中选择**完整性校验通过且 `serial` 最高**的那份目录；若均不存在，CLI 明确提示指定 `--catalog` 或运行 `revokecncerts db update`。
@@ -146,7 +147,9 @@ catalog/
 - `source` / `notes`（来源说明，如 CCADB URL 或事件说明）
 
 ### 5.3 正交策略组合、过期证书处理与单一真相源
-- **正交预设模型**：`preset`（`balanced` / `strict` / `ca-only`）仅作为快捷方式为各正交维度赋初值，所有维度（`regions`、`include_local_ca`、`code_signing_mode: none|intrusive|all`、`include_expired`）均可在 `config.json` 与 CLI 参数中独立自由覆盖：
+- **正交预设模型与 CLI 合并规则**：`preset`（`balanced` / `strict` / `ca-only`）仅作为快捷方式为各正交维度赋初值，所有维度（`regions`、`include_local_ca`、`code_signing_mode: none|intrusive|all`、`include_expired`）均可在 `config.json` 与 CLI 参数中独立自由覆盖（CLI 提供成对显式正向/否定开关，如 `--include-hk-mo`/`--no-hk-mo`、`--include-local-ca`/`--no-local-ca`、`--include-global-malicious`/`--no-global-malicious`、`--include-expired`/`--no-expired`、`--force-browser-policy`/`--no-force-browser-policy`）：
+  - **显式 `--preset` 重置语义**：命令行显式传入 `--preset <name>` 时，以新 `preset` 作为干净初值（清空旧 `config.json` 中残留的正交覆写，仅叠加本次命令行同时传入的正交开关）；未传 `--preset` 时，在 `config.json` 现有策略上增量合并。
+  - **交互向导稀疏持久化**：TUI 向导写回 `config.json` 时，仅将与所选 `preset` 默认值不同的正交项持久化为具体值，其余保持 `null`，避免固化冗余覆写。
   - **`balanced`（默认）**：`cn`（`root_ca`、`cross_signed_ca`、`intermediate_ca`、`org_tls`）+ `global_malicious`（全部）+ Windows `code_signing(intrusive)`。
   - **`strict`**：`cn` + `hk_mo` + `global_malicious` 全量（含 `local_ca` 与 Windows `code_signing(all)`）。
   - **`ca-only`**：仅 TLS/CA 信任链（`cn` + `global_malicious` 的 `root_ca`、`cross_signed_ca`、`intermediate_ca`、`org_tls`，可选 `--include-hk-mo`），`code_signing_mode: none`。
@@ -211,6 +214,7 @@ RevokeCNCerts.Cli        # 命令入口（非交互子命令 + 交互向导）�
    - 自动识别发行版机制：
      - Arch / Fedora / RHEL / openSUSE（`p11-kit`，`ExplicitDistrust`）：写入 `/etc/ca-certificates/trust-source/blacklist/` 或 `/etc/pki/ca-trust/source/blacklist/`（优先使用 `.p11-kit` 扩展格式同时覆盖精确证书与 `public-key-info` 公钥级拒绝，防同公钥交叉签名绕过），并执行 `update-ca-trust` / `trust extract-compat`；
      - Debian / Ubuntu（`PositiveTrustOnly`）：维护 `/etc/ca-certificates.conf` 排除项并执行 `update-ca-certificates`。
+   - `verify` 在核查源目录/配置文件之外，若发行版提取产物（`/etc/ssl/certs/ca-certificates.crt` 或 `tls-ca-bundle.pem`）存在，则交叉校验目标根证书无残留，防止 `/usr/local/share/ca-certificates/` 旁路注入或刷新未执行导致漏报。
 4. **`CaBundleEngine`** *(设计者工程决策：独立跨平台引擎，解决新装 Windows `authroot.stl` 懒加载陷阱)*
    - 负责**按需物化**并刷新本工具托管的干净 `ca-bundle.pem`（Phase 1 仅在 `export bundle` 或 Linux 依赖时生成，不在 Windows/macOS 静默生成无消费者使用的文件；Phase 3 接入 Python/Node/Bun 适配器时按需启用）：
      - **Windows / macOS**：严禁直接导出 `LocalMachine\Root`（新装 Windows 因 CTL 懒加载仅含少量根证书，导出后会导致 `pip`/Node 大面积 TLS 失败）；改以 `catalog/base-roots.pem`（随证书库验签分发的 Mozilla CCADB 基准根集合）为底稿，剔除目标黑名单生成，**100% 离线可用**；
@@ -246,9 +250,9 @@ RevokeCNCerts.Cli        # 命令入口（非交互子命令 + 交互向导）�
 | | Firefox（及 LibreWolf / Zen 等同构分支） | `Mutating` / `ExplicitDistrust` | `NssEngine`：扫描全部 Profile 写入带 HMAC 签名的 `p,p,p` 拒绝记录 |
 | | Safari | `VerifyOnly` | 随 macOS Admin Trust Settings 生效，`verify` 核查 OS 层状态 |
 | **Phase 3：第三类（语言 Runtime）** | JRE / JDK（系统安装、sdkman/mise/Homebrew/Scoop 等） | `Mutating` / `PositiveTrustOnly` | `JvmCacertsEngine`：从 `cacerts` 移除目标根 CA，并归档原证书支持对账导回 |
-| | Python（`certifi` / `requests` / `pip` / `conda` / `uv`） | `Mutating` / `PositiveTrustOnly` | 配置 `REQUESTS_CA_BUNDLE` 与 `PIP_CERT` 指向 `CaBundleEngine` 产出的干净 `ca-bundle.pem`（v1 暂未实现直接修补 `certifi/cacert.pem`，并在说明中提示 `uv`/stdlib `ssl` 对 `SSL_CERT_FILE` 的依赖） |
-| | Node.js | `Mutating` / `PositiveTrustOnly` | 实测确认 Node `--use-system-ca` 仅追加 OS 根而不移除内置 Mozilla 根，因此统一配置 `NODE_OPTIONS` 注入 `--use-openssl-ca`（主动剥离冲突的 `--use-system-ca`/`--use-bundled-ca`）并设置 `SSL_CERT_FILE` 指向托管干净 bundle |
-| | Deno | `Mutating` | 配置 `DENO_TLS_CA_STORE=system` |
+| | Python（`certifi` / `requests` / `pip` / `conda` / `uv`） | `Mutating` / `PositiveTrustOnly` | 仅配置 `REQUESTS_CA_BUNDLE` 与 `PIP_CERT` 指向 `CaBundleEngine` 产出的干净 `ca-bundle.pem`（有意不写入全局 `SSL_CERT_FILE` 以避免对未安装 Node.js 的机器扩大其他 OpenSSL 工具的静态 PEM 降级面；v1 暂不直接修补 `certifi/cacert.pem`，并在说明中提示 `uv`/stdlib `ssl`/`httpx` 对 `SSL_CERT_FILE` 的依赖） |
+| | Node.js | `Mutating` / `PositiveTrustOnly` | 实测确认 Node `--use-system-ca` 仅追加 OS 根而不移除内置 Mozilla 根，因此统一配置 `NODE_OPTIONS` 注入 `--use-openssl-ca`（主动剥离冲突的 `--use-system-ca`/`--use-bundled-ca`，并记录归属标记避免 `restore` 误删用户原有标志）并设置 `SSL_CERT_FILE` 指向托管干净 bundle（文档明确提示其跨进程 OpenSSL 静态 bundle 效应与定期 `db update` 建议） |
+| | Deno | `Mutating` | 配置 `DENO_TLS_CA_STORE=system`（记录归属标记，仅当本工具实际写入或覆盖时在 `restore` 阶段还原，绝不误删用户原有配置） |
 | | Bun | `VerifyOnly` | Bun 编译期内置 Mozilla CA 根库且无安全非破坏性拒绝覆写机制，v1 诚实上报 `Unsupported` |
 | | .NET / Go / Haskell / Zig / 动态链接 Rust / 动态链接 C & C++ | `VerifyOnly` | 默认继承 OS / OpenSSL 信任库；实测确认 Zig `std.crypto.Certificate.Bundle.rescanWindows` 仅枚举 Windows `ROOT` 忽略 `Disallowed`，因此 `runtime-zig` 在 Windows/macOS 诚实报 `Unsupported`、在 Linux 审计系统 bundle |
 | **Phase 4：第四类（常用软件）** | Thunderbird | `Mutating` / `ExplicitDistrust` | 复用 `NssEngine`（新增 Thunderbird Profile 路径发现，支持原生/Snap/Flatpak 与 `SUDO_USER`） |
@@ -265,7 +269,7 @@ RevokeCNCerts.Cli        # 命令入口（非交互子命令 + 交互向导）�
 ### 8.1 一键还原初始态（Baseline Restore）与基线备份
 - **逻辑逆操作为主（默认）**：`revokecncerts restore` 基于 `state.json` 的 `OwnedLedger` 一次性精准撤销本工具在历史所有执行中写入的条目（从 `Disallowed`/`p11-kit`/`cert9.db` 移除归属项、在 `ca-certificates.conf` 仅还原被本工具注释的行、向 JVM `cacerts` 导回归档原 DER 证书），并清空 `OwnedLedger`——**完整保留使用期间用户和系统的正常更新（如新增 Firefox 证书、`apt upgrade`、JDK 升级）**。
 - **首次基线原始副本兜底**：每个目标文件在**首次**被本工具修改前，在 `baseline/` 目录下保存一份不可覆盖的原始副本及 `baseline/manifest.json`（含 SHA-256），仅供极端文件损坏时显式传 `restore --raw-baseline` 兜底（若目标文件已偏离修改后哈希则默认提示冲突并要求 `--force`）。
-- **联动清理定时任务**：执行 `restore` 时**自动检测并卸载已安装的定时巡检任务**（输出明确提示），彻底防止下周定时任务在用户不知情的情况下把系统重新拉黑。
+- **联动清理定时任务（无条件停用）**：执行 `restore` 时**无论本次是否存在个别失败适配器（如运行中的 Firefox 进程锁），均无条件自动卸载对应作用域已安装的定时巡检任务**（输出明确提示，并在存在部分失败时仍返回退出码 `1` 提示关闭占用进程后重跑 `restore`），彻底杜绝后台定时任务将已还原的目标重新拉黑（策略复活）。
 
 ### 8.2 轻量防回滚机制（无常驻 Daemon）
 - 默认不安装任何后台任务。
@@ -281,7 +285,7 @@ RevokeCNCerts.Cli        # 命令入口（非交互子命令 + 交互向导）�
 ## 9. CLI 交互形态与命令接口
 
 - **非交互子命令（适合装机脚本与自动化）**：
-  - `revokecncerts plan [--preset balanced|strict|ca-only] [--include-hk-mo] [--include-local-ca] [--no-global-malicious] [--code-signing none|intrusive|all] [--include-expired] [--scope all|system|user] [--target <id>...] [--force-browser-policy]`：只读预演，展示将影响的适配器、新增/移除条目与不受支持项。
+  - `revokecncerts plan [--preset balanced|strict|ca-only] [--include-hk-mo|--no-hk-mo] [--include-local-ca|--no-local-ca] [--include-global-malicious|--no-global-malicious] [--code-signing none|intrusive|all] [--include-expired|--no-expired] [--scope all|system|user] [--target <id>...] [--force-browser-policy|--no-force-browser-policy]`：只读预演，展示将影响的适配器、新增/移除条目与不受支持项。
   - `revokecncerts apply [同上筛选参数] [--yes] [--no-save]`：首次留存基线副本、按适配器最佳努力执行期望状态对账，默认将确认后的有效策略写回 `config.json`（传 `--no-save` 仅临时执行）并更新 `state.json` 归属账本。
   - `revokecncerts sync [--quiet] [--with-db-update] [--scope all|system|user] [--catalog <path>] [--proxy <url>]`：默认纯离线按 `config.json` 执行幂等对账（供手动快速重跑与定时任务调用）。
   - `revokecncerts verify [--format text|json] [--catalog <path>] [--target <id>...]`：只读校验系统态与用户态全量目标保护状态（支持非提权运行；在从未执行过 `apply` 的裸机上按默认 `balanced` 策略执行只读基线体检并顶部注明提示）。
@@ -289,7 +293,7 @@ RevokeCNCerts.Cli        # 命令入口（非交互子命令 + 交互向导）�
   - `revokecncerts db update|list|check`：ECDSA P-256 多公钥离线验签 + 防降级在线更新（优先 `catalog.zip` 单包归档）、按标签检索、校验本地证书库完整性。
   - `revokecncerts allowlist list|add|remove [--sha256 <hex>...] [--org <name>...] [--scope system|user] [--format text|json]`：管理本地 `config.json` 白名单例外。
   - `revokecncerts schedule install|remove|status`：管理轻量系统定时巡检。
-  - `revokecncerts export nixos [--output <path>]` / `export bundle [--output <path>]`：导出 NixOS 声明式模块或干净 `ca-bundle.pem`。
+  - `revokecncerts export nixos [-o|--output <path>] [同 plan 策略筛选参数]` / `export bundle [-o|--output <path>] [同 plan 策略筛选参数]`：导出 NixOS 声明式模块或干净 `ca-bundle.pem`。
   - `revokecncerts completion bash|zsh|fish|powershell`：通过 `XenoAtom.CommandLine.CompletionCommands` 输出 Shell 自动补全脚本。
 - **交互式向导（默认面向普通个人 PC 用户）**：
   - 无子命令直接运行（或在 TTY 下带 `--interactive`）进入分步终端向导：
