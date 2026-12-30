@@ -112,14 +112,92 @@ foreach (var csvPath in ccadbCsvFiles) {
 }
 
 var matchedBySha = new Dictionary<string, (CertEntry Entry, ParsedCcadbCert Parsed)>(StringComparer.OrdinalIgnoreCase);
+var rootSpkiMap = new Dictionary<string, (CertRegion Region, string Org)>(StringComparer.OrdinalIgnoreCase);
 var spkiToRegionOrg = new Dictionary<string, (CertRegion Region, string Org, bool IsRoot)>(StringComparer.OrdinalIgnoreCase);
 
-// Pass 1: Match by Subject Country (ASN.1 DER) + CA Owner (strictly excluding Taiwan C=TW).
+// Pass 1: Index all self-signed target Root CAs first so rootSpkiMap is complete regardless of CSV row order.
 foreach (var (row, parsed, _, _, _) in ccadbRows) {
+	var recType = CcadbRules.GetField(row, "Certificate Record Type").ToLowerInvariant();
+	if (!parsed.IsSelfSigned || recType.Contains("intermediate", StringComparison.Ordinal)) {
+		continue;
+	}
+
 	var owner = CcadbRules.FirstNonEmpty(row, "CA Owner", "Owner", "Certificate Issuer Organization");
 	var name = CcadbRules.FirstNonEmpty(row, "Certificate Name", "Common Name or Certificate Name", "Root Certificate Name", "Certificate Subject Common Name");
 	if (name.Length == 0) {
 		name = parsed.Cert.Subject.Length > 0 ? parsed.Cert.Subject : parsed.Cert.Sha256[..12];
+	}
+
+	var regionOpt = CcadbRules.ClassifyPrimaryRegion(parsed, owner, name);
+	if (regionOpt is not { } region) {
+		continue;
+	}
+
+	var org = owner.Length > 0 ? owner : name;
+	var entry = new CertEntry(
+		Id: CcadbRules.MakeSlug(CcadbRules.RegionSlug(region), name, parsed.Cert.Sha256),
+		Name: name,
+		Org: org,
+		Sha256: parsed.Cert.Sha256,
+		Sha1: parsed.Cert.Sha1,
+		SpkiSha256: parsed.Cert.SpkiSha256,
+		Region: region,
+		Category: CertCategory.RootCa,
+		Severity: CertSeverity.High,
+		Tier: null,
+		Platforms: ["all"],
+		NotBefore: parsed.Cert.NotBefore,
+		NotAfter: parsed.Cert.NotAfter,
+		CertPath: $"certs/{parsed.Cert.Sha256}.pem",
+		Source: "CCADB",
+		Notes: $"Matched by Country/Owner ({(recType.Length > 0 ? recType : "ccadb")})");
+
+	matchedBySha[parsed.Cert.Sha256] = (entry, parsed);
+	rootSpkiMap[parsed.Cert.SpkiSha256] = (region, org);
+	spkiToRegionOrg[parsed.Cert.SpkiSha256] = (region, org, true);
+}
+
+// Pass 2: Classify remaining certificates. Non-self-signed certificates sharing a target root's spki_sha256
+// are ALWAYS cross_signed_ca bound to the target root's canonical Org (never foreign issuer CA Owner).
+foreach (var (row, parsed, _, _, _) in ccadbRows) {
+	if (matchedBySha.ContainsKey(parsed.Cert.Sha256)) {
+		continue;
+	}
+
+	var owner = CcadbRules.FirstNonEmpty(row, "CA Owner", "Owner", "Certificate Issuer Organization");
+	var name = CcadbRules.FirstNonEmpty(row, "Certificate Name", "Common Name or Certificate Name", "Root Certificate Name", "Certificate Subject Common Name");
+	if (name.Length == 0) {
+		name = parsed.Cert.Subject.Length > 0 ? parsed.Cert.Subject : parsed.Cert.Sha256[..12];
+	}
+
+	if (CcadbRules.IsTaiwanCert(parsed, owner, name)) {
+		continue;
+	}
+
+	if (!parsed.IsSelfSigned && rootSpkiMap.TryGetValue(parsed.Cert.SpkiSha256, out var rootCorr)) {
+		var issuerNote = owner.Length > 0 && !string.Equals(owner, rootCorr.Org, StringComparison.OrdinalIgnoreCase)
+			? $" (cross-signed by {owner})"
+			: string.Empty;
+		var crossEntry = new CertEntry(
+			Id: CcadbRules.MakeSlug($"{CcadbRules.RegionSlug(rootCorr.Region)}-xsign", name, parsed.Cert.Sha256),
+			Name: name,
+			Org: rootCorr.Org,
+			Sha256: parsed.Cert.Sha256,
+			Sha1: parsed.Cert.Sha1,
+			SpkiSha256: parsed.Cert.SpkiSha256,
+			Region: rootCorr.Region,
+			Category: CertCategory.CrossSignedCa,
+			Severity: CertSeverity.High,
+			Tier: null,
+			Platforms: ["all"],
+			NotBefore: parsed.Cert.NotBefore,
+			NotAfter: parsed.Cert.NotAfter,
+			CertPath: $"certs/{parsed.Cert.Sha256}.pem",
+			Source: "CCADB (spki_sha256 cross-sign correlation)",
+			Notes: $"Correlated cross-signed root sharing SPKI {parsed.Cert.SpkiSha256[..16]}...{issuerNote}");
+
+		matchedBySha[parsed.Cert.Sha256] = (crossEntry, parsed);
+		continue;
 	}
 
 	var recType = CcadbRules.GetField(row, "Certificate Record Type").ToLowerInvariant();
@@ -128,16 +206,9 @@ foreach (var (row, parsed, _, _, _) in ccadbRows) {
 		continue;
 	}
 
-	CertCategory category;
-	if (parsed.IsSelfSigned && !recType.Contains("intermediate", StringComparison.Ordinal)) {
-		category = CertCategory.RootCa;
-	}
-	else if (recType.Contains("root", StringComparison.Ordinal) && !parsed.IsSelfSigned) {
-		category = CertCategory.CrossSignedCa;
-	}
-	else {
-		category = CertCategory.IntermediateCa;
-	}
+	var category = recType.Contains("root", StringComparison.Ordinal) && !parsed.IsSelfSigned
+		? CertCategory.CrossSignedCa
+		: CertCategory.IntermediateCa;
 
 	var org = owner.Length > 0 ? owner : name;
 	var entry = new CertEntry(
@@ -159,14 +230,12 @@ foreach (var (row, parsed, _, _, _) in ccadbRows) {
 		Notes: $"Matched by Country/Owner ({(recType.Length > 0 ? recType : "ccadb")})");
 
 	matchedBySha[parsed.Cert.Sha256] = (entry, parsed);
-
-	var isRoot = category == CertCategory.RootCa;
-	if (!spkiToRegionOrg.TryGetValue(parsed.Cert.SpkiSha256, out var existingSpki) || (isRoot && !existingSpki.IsRoot)) {
-		spkiToRegionOrg[parsed.Cert.SpkiSha256] = (region, org, isRoot);
+	if (!spkiToRegionOrg.ContainsKey(parsed.Cert.SpkiSha256)) {
+		spkiToRegionOrg[parsed.Cert.SpkiSha256] = (region, org, false);
 	}
 }
 
-// Pass 2: Correlate cross-signed certificates sharing the same spki_sha256.
+// Pass 3: Secondary SPKI correlation for any remaining cross-signed intermediates sharing SPKI with a Pass 2 entry.
 foreach (var (row, parsed, _, _, _) in ccadbRows) {
 	if (matchedBySha.ContainsKey(parsed.Cert.Sha256)) {
 		continue;

@@ -207,6 +207,72 @@ public sealed class CatalogBuilderToolTests : IDisposable {
 		Assert.DoesNotContain(baseRoots, c => c.Sha256 == emailOnlyUs.Sha256);
 	}
 
+	[Fact]
+	public void BuildCatalogClassifiesSameRegionCrossSignedRootAsCrossSignedCaWithTargetRootOrg() {
+		var repoRoot = FindRepoRoot();
+		var buildScript = Path.Combine(repoRoot, "tools", "BuildCatalog.cs");
+
+		using var hkKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		var hkRootReq = new CertificateRequest("CN=Hongkong Post Root CA 3, O=Hongkong Post, C=HK", hkKey, HashAlgorithmName.SHA256);
+		hkRootReq.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+		using var hkRootCert = hkRootReq.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-10), DateTimeOffset.UtcNow.AddYears(2));
+
+		using var foreignKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		var gsReq = new CertificateRequest("CN=GlobalSign Root CA, O=GlobalSign nv-sa, C=BE", foreignKey, HashAlgorithmName.SHA256);
+		gsReq.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+		using var gsRootCert = gsReq.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-10), DateTimeOffset.UtcNow.AddYears(2));
+
+		// Cross-signed root: Subject retains C=HK & O=Hongkong Post + exact same SPKI, but issued by GlobalSign nv-sa as an Intermediate Certificate row!
+		var crossReq = new CertificateRequest("CN=Hongkong Post Root CA 3, O=Hongkong Post, C=HK", hkKey, HashAlgorithmName.SHA256);
+		crossReq.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+		using var crossCert = crossReq.Create(gsRootCert, DateTimeOffset.UtcNow.AddDays(-5), DateTimeOffset.UtcNow.AddYears(1), [9, 8, 7, 6, 5, 4, 3, 2]);
+
+		// Place the cross-signed intermediate row BEFORE the self-signed root row to verify order independence!
+		var csvPath = Path.Combine(_tempRoot, "ccadb-xsign-org.csv");
+		var sb = new StringBuilder();
+		sb.AppendLine("CA Owner,Certificate Name,Certificate Record Type,Revocation Status,PEM Info");
+		AppendCsvRow(sb, "GlobalSign nv-sa", "Hongkong Post Root CA 3", "Intermediate Certificate", "Not Revoked", crossCert.ExportCertificatePem());
+		AppendCsvRow(sb, "Hongkong Post", "Hongkong Post Root CA 3", "Root Certificate", "Not Revoked", hkRootCert.ExportCertificatePem());
+		AppendCsvRow(sb, "GlobalSign nv-sa", "GlobalSign Root CA", "Root Certificate", "Not Revoked", gsRootCert.ExportCertificatePem());
+		File.WriteAllText(csvPath, sb.ToString(), new UTF8Encoding(false));
+
+		var catalogOut = Path.Combine(_tempRoot, "out-xsign-org");
+		var buildRes = ProcessRunner.Instance.Run(
+			"dotnet",
+			[
+				buildScript,
+				"--",
+				"--ccadb-csv", csvPath,
+				"--serial", "10",
+				"--version", "2026.12.30",
+				"--output", catalogOut
+			],
+			repoRoot);
+		Assert.True(buildRes.ExitCode == 0, $"BuildCatalog.cs failed: {buildRes.StdErr} {buildRes.StdOut}");
+
+		var loaded = CatalogLoader.LoadAndVerify(catalogOut);
+		var hkRootSha = X509CertificateHelper.ComputeSha256Hex(hkRootCert.RawData);
+		var crossSha = X509CertificateHelper.ComputeSha256Hex(crossCert.RawData);
+
+		var rootEntry = Assert.Single(loaded.Entries, e => e.Metadata.Sha256 == hkRootSha);
+		var crossEntry = Assert.Single(loaded.Entries, e => e.Metadata.Sha256 == crossSha);
+
+		Assert.Equal(CertCategory.RootCa, rootEntry.Metadata.Category);
+		Assert.Equal(CertCategory.CrossSignedCa, crossEntry.Metadata.Category);
+		Assert.Equal(CertRegion.HkMo, crossEntry.Metadata.Region);
+		Assert.Equal("Hongkong Post", crossEntry.Metadata.Org);
+		Assert.Equal(rootEntry.Metadata.SpkiSha256, crossEntry.Metadata.SpkiSha256);
+
+		// Allowlisting --org "Hongkong Post" MUST exempt BOTH self-signed root AND cross-signed root!
+		var strictPolicy = new DesiredPolicy(Preset: "strict");
+		var exemptedByHk = RevocationSelector.Select(loaded, strictPolicy, new AllowlistConfig([], ["Hongkong Post"]), "linux", DateTimeOffset.UtcNow);
+		Assert.Empty(exemptedByHk);
+
+		// Allowlisting foreign issuer "GlobalSign nv-sa" MUST NOT accidentally exempt Hongkong Post's cross-signed root!
+		var exemptedByGs = RevocationSelector.Select(loaded, strictPolicy, new AllowlistConfig([], ["GlobalSign nv-sa"]), "linux", DateTimeOffset.UtcNow);
+		Assert.Equal(2, exemptedByGs.Count);
+	}
+
 	private static X500DistinguishedName BuildMultiValuedRdnTaiwanSubject() {
 		var writer = new AsnWriter(AsnEncodingRules.DER);
 		using (writer.PushSequence()) {
