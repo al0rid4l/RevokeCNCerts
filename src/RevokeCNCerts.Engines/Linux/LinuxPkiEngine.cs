@@ -61,6 +61,35 @@ public sealed class LinuxPkiEngine(
 			_ => throw new AdapterOperationException($"Distro kind '{kind}' does not use p11-kit blacklist.")
 		};
 
+	public string? FindExtractedCaBundlePath(LinuxDistroTrustKind kind) {
+		string[] candidates = kind switch {
+			LinuxDistroTrustKind.DebianCaCertificates => [
+				CombineRoot("etc", "ssl", "certs", "ca-certificates.crt")
+			],
+			LinuxDistroTrustKind.P11KitArch => [
+				CombineRoot("etc", "ca-certificates", "extracted", "tls-ca-bundle.pem"),
+				CombineRoot("etc", "ssl", "certs", "ca-certificates.crt")
+			],
+			LinuxDistroTrustKind.P11KitRedHat => [
+				CombineRoot("etc", "pki", "ca-trust", "extracted", "pem", "tls-ca-bundle.pem"),
+				CombineRoot("etc", "pki", "tls", "certs", "ca-bundle.crt")
+			],
+			LinuxDistroTrustKind.P11KitOpenSuse => [
+				CombineRoot("var", "lib", "ca-certificates", "ca-bundle.pem"),
+				CombineRoot("etc", "ssl", "ca-bundle.pem")
+			],
+			_ => []
+		};
+
+		foreach (var candidate in candidates) {
+			if (File.Exists(candidate)) {
+				return candidate;
+			}
+		}
+
+		return null;
+	}
+
 	public IReadOnlySet<string> ListP11KitBlockedSha256(LinuxDistroTrustKind kind) {
 		var dir = GetP11KitBlacklistDirectory(kind);
 		var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

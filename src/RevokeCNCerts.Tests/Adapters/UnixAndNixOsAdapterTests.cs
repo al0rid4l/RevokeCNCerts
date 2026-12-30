@@ -123,6 +123,64 @@ public sealed class UnixAndNixOsAdapterTests : IDisposable {
 		var verify = adapter.Verify(instance, desired);
 		Assert.Equal(VerifyStatus.PartiallyProtected, verify.Status);
 		Assert.Single(verify.UnsupportedSha256);
+
+		// Cross-verification: if extracted /etc/ssl/certs/ca-certificates.crt still contains cnRoot (e.g. /usr/local/share bypass or unrefreshed), Verify MUST report Drifted!
+		var extractedBundleDir = Path.Combine(rootFs, "etc", "ssl", "certs");
+		Directory.CreateDirectory(extractedBundleDir);
+		var extractedBundlePath = Path.Combine(extractedBundleDir, "ca-certificates.crt");
+		File.WriteAllText(extractedBundlePath, foreign.Pem + cnRoot.Pem, new UTF8Encoding(false));
+
+		var driftedVerify = adapter.Verify(instance, desired);
+		Assert.Equal(VerifyStatus.Drifted, driftedVerify.Status);
+		Assert.Contains(cnRoot.Sha256, driftedVerify.MissingSha256);
+		Assert.Contains("ca-certificates.crt", driftedVerify.Reason ?? "", StringComparison.Ordinal);
+
+		// Once extracted bundle no longer contains cnRoot -> PartiallyProtected again!
+		File.WriteAllText(extractedBundlePath, foreign.Pem, new UTF8Encoding(false));
+		var cleanVerify = adapter.Verify(instance, desired);
+		Assert.Equal(VerifyStatus.PartiallyProtected, cleanVerify.Status);
+	}
+
+	[Fact]
+	public void LinuxOsAdapterOnP11KitCrossVerifiesExtractedTlsBundle() {
+		var rootFs = Path.Combine(_tempRoot, "p11kit-adapter");
+		Directory.CreateDirectory(Path.Combine(rootFs, "etc", "pki", "ca-trust", "source", "blacklist"));
+		var extractedDir = Path.Combine(rootFs, "etc", "pki", "ca-trust", "extracted", "pem");
+		Directory.CreateDirectory(extractedDir);
+
+		var cnRoot = EphemeralCertFactory.CreateRootCa("CN=CN Root, C=CN");
+		var trusted = EphemeralCertFactory.CreateRootCa("CN=Trusted Root, C=US");
+		var extractedBundle = Path.Combine(extractedDir, "tls-ca-bundle.pem");
+		File.WriteAllText(extractedBundle, trusted.Pem + cnRoot.Pem, new UTF8Encoding(false));
+
+		var engine = new LinuxPkiEngine(new LinuxPkiEngineTests.RecordingProcessRunner(), NoOpFileOwnershipRestorer.Instance, rootFs);
+		var adapter = new LinuxOsAdapter(engine);
+		var instance = Assert.Single(adapter.Detect(TargetScope.System));
+
+		var rootLoaded = new LoadedCertEntry(
+			EphemeralCertFactory.CreateEntry("cn-root", "CN Root", "CFCA", cnRoot, CertRegion.Cn, CertCategory.RootCa, CertSeverity.High),
+			X509CertificateHelper.FromX509Certificate2(cnRoot.Certificate));
+		var desired = new List<LoadedCertEntry> { rootLoaded };
+
+		var owned = AdapterLedgerEntry.Empty(adapter.Id, instance.InstanceId);
+		var apply = adapter.Apply(
+			adapter.Plan(instance, desired, owned),
+			desired.ToDictionary(static x => x.Metadata.Sha256, StringComparer.OrdinalIgnoreCase),
+			new BaselineBackupManager(NoOpFileOwnershipRestorer.Instance),
+			Path.Combine(_tempRoot, "base-p11"),
+			owned);
+		Assert.True(apply.Succeeded);
+
+		// Blacklist file written, but simulated update-ca-trust did not remove cnRoot from tls-ca-bundle.pem -> Drifted!
+		var beforeExtract = adapter.Verify(instance, desired);
+		Assert.Equal(VerifyStatus.Drifted, beforeExtract.Status);
+		Assert.Contains(cnRoot.Sha256, beforeExtract.MissingSha256);
+
+		// Once tls-ca-bundle.pem is refreshed -> Protected!
+		File.WriteAllText(extractedBundle, trusted.Pem, new UTF8Encoding(false));
+		var afterExtract = adapter.Verify(instance, desired);
+		Assert.Equal(VerifyStatus.Protected, afterExtract.Status);
+		Assert.Empty(afterExtract.MissingSha256);
 	}
 
 	public void Dispose() {

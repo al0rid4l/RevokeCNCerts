@@ -2,6 +2,7 @@ using RevokeCNCerts.Core.Catalog;
 using RevokeCNCerts.Core.Models;
 using RevokeCNCerts.Core.Orchestration;
 using RevokeCNCerts.Core.Storage;
+using RevokeCNCerts.Engines.Bundle;
 using RevokeCNCerts.Engines.Linux;
 
 namespace RevokeCNCerts.Adapters.Os;
@@ -126,23 +127,70 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 
 		if (IsP11Kit(kind)) {
 			var blocked = engine.ListP11KitBlockedSha256(kind);
+			var extractedBundle = engine.FindExtractedCaBundlePath(kind);
+			HashSet<string>? leakedInBundle = null;
+			if (extractedBundle is not null) {
+				var rootProbeSet = new HashSet<string>(
+					applicable.Where(static x => x.Metadata.Category == CertCategory.RootCa).Select(static x => x.Metadata.Sha256),
+					StringComparer.OrdinalIgnoreCase);
+				if (rootProbeSet.Count > 0) {
+					var inspection = CaBundleEngine.InspectBundle(extractedBundle, rootProbeSet);
+					if (!inspection.IsValid) {
+						return new VerifyResult(
+							instance,
+							VerifyStatus.Drifted,
+							[],
+							[.. applicable.Select(static x => x.Metadata.Sha256)],
+							unsupportedShas,
+							Reason: inspection.Error ?? $"Extracted Linux CA bundle '{extractedBundle}' is invalid.");
+					}
+
+					leakedInBundle = new HashSet<string>(inspection.PresentRevokedSha256, StringComparer.OrdinalIgnoreCase);
+				}
+			}
+
 			var covered = new List<string>();
 			var missing = new List<string>();
 			foreach (var item in applicable) {
-				if (blocked.Contains(item.Metadata.Sha256)) {
-					covered.Add(item.Metadata.Sha256);
+				var sha = item.Metadata.Sha256;
+				if (blocked.Contains(sha) && (leakedInBundle is null || !leakedInBundle.Contains(sha))) {
+					covered.Add(sha);
 				}
 				else {
-					missing.Add(item.Metadata.Sha256);
+					missing.Add(sha);
 				}
 			}
 
 			var status = missing.Count > 0 ? VerifyStatus.Drifted : VerifyStatus.Protected;
-			return new VerifyResult(instance, status, covered, missing, unsupportedShas);
+			var reason = leakedInBundle is { Count: > 0 }
+				? $"{leakedInBundle.Count} revoked root CA(s) remain present in extracted bundle '{extractedBundle}' (re-run trust store refresh or check custom trust sources)."
+				: null;
+			return new VerifyResult(instance, status, covered, missing, unsupportedShas, reason);
 		}
 
 		if (kind == LinuxDistroTrustKind.DebianCaCertificates) {
-			var activeTrusted = engine.ListDebianActiveTrustedRootSha256();
+			var activeTrusted = new HashSet<string>(engine.ListDebianActiveTrustedRootSha256(), StringComparer.OrdinalIgnoreCase);
+			var extractedBundle = engine.FindExtractedCaBundlePath(kind);
+			var leakedInBundleCount = 0;
+			if (extractedBundle is not null && applicable.Count > 0) {
+				var probeSet = new HashSet<string>(applicable.Select(static x => x.Metadata.Sha256), StringComparer.OrdinalIgnoreCase);
+				var inspection = CaBundleEngine.InspectBundle(extractedBundle, probeSet);
+				if (!inspection.IsValid) {
+					return new VerifyResult(
+						instance,
+						VerifyStatus.Drifted,
+						[],
+						[.. applicable.Select(static x => x.Metadata.Sha256)],
+						unsupportedShas,
+						Reason: inspection.Error ?? $"Extracted Debian CA bundle '{extractedBundle}' is invalid.");
+				}
+
+				leakedInBundleCount = inspection.PresentRevokedSha256.Count;
+				foreach (var sha in inspection.PresentRevokedSha256) {
+					activeTrusted.Add(sha);
+				}
+			}
+
 			var covered = new List<string>();
 			var missing = new List<string>();
 			foreach (var item in applicable) {
@@ -157,9 +205,11 @@ public sealed class LinuxOsAdapter(LinuxPkiEngine engine) : ITargetAdapter {
 			var status = missing.Count > 0
 				? VerifyStatus.Drifted
 				: (unsupportedShas.Count > 0 ? VerifyStatus.PartiallyProtected : VerifyStatus.Protected);
-			var reason = status == VerifyStatus.PartiallyProtected
-				? "All matching root CAs removed via ca-certificates.conf; intermediate/cross-signed entries require ExplicitDistrust stores (e.g. browser/p11-kit)."
-				: null;
+			var reason = leakedInBundleCount > 0
+				? $"{leakedInBundleCount} revoked root CA(s) remain active in '{extractedBundle}' (check /usr/local/share/ca-certificates or run update-ca-certificates)."
+				: (status == VerifyStatus.PartiallyProtected
+					? "All matching root CAs removed via ca-certificates.conf; intermediate/cross-signed entries require ExplicitDistrust stores (e.g. browser/p11-kit)."
+					: null);
 			return new VerifyResult(instance, status, covered, missing, unsupportedShas, reason);
 		}
 
