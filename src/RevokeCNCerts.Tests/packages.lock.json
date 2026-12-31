@@ -224,9 +224,9 @@
         "type": "Project",
         "dependencies": {
           "RestFetch.Core": "[0.3.1, )",
-          "RevokeCNCerts.Adapters": "[0.1.2, )",
-          "RevokeCNCerts.Core": "[0.1.2, )",
-          "RevokeCNCerts.Engines": "[0.1.2, )",
+          "RevokeCNCerts.Adapters": "[0.1.3, )",
+          "RevokeCNCerts.Core": "[0.1.3, )",
+          "RevokeCNCerts.Engines": "[0.1.3, )",
           "XenoAtom.CommandLine": "[2.1.0, )",
           "XenoAtom.Terminal.UI": "[3.12.0, )"
         }
@@ -234,8 +234,8 @@
       "revokecncerts.adapters": {
         "type": "Project",
         "dependencies": {
-          "RevokeCNCerts.Core": "[0.1.2, )",
-          "RevokeCNCerts.Engines": "[0.1.2, )"
+          "RevokeCNCerts.Core": "[0.1.3, )",
+          "RevokeCNCerts.Engines": "[0.1.3, )"
         }
       },
       "revokecncerts.core": {
@@ -245,7 +245,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[11.0.0, )",
-          "RevokeCNCerts.Core": "[0.1.2, )",
+          "RevokeCNCerts.Core": "[0.1.3, )",
           "ZString": "[2.6.0, )"
         }
       },
